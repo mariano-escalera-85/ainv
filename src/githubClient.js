@@ -223,7 +223,7 @@ async function fetchIssueDetails({ owner, repo, number, cwd }) {
     const raw = await runGh([
         'issue', 'view', String(number),
         '--repo', `${owner}/${repo}`,
-        '--json', 'number,title,body,state,stateReason,url,labels,assignees,milestone,updatedAt,comments',
+        '--json', 'number,title,body,state,stateReason,url,author,createdAt,labels,assignees,milestone,updatedAt,comments',
     ], cwd);
     return JSON.parse(raw);
 }

@@ -290,10 +290,26 @@ function activate(context) {
                 await copyCommand(target, 'implementCommandTemplate', 'implementar');
             } else if (msg.action === 'copyGrill') {
                 await copyCommand(target, 'grillCommandTemplate', 'grilling');
+            } else if (msg.action === 'copyTriage') {
+                await copyCommand(target, 'triageCommandTemplate', 'triage');
             } else if (msg.action === 'toggleInProgress') {
                 await toggleInProgress(target);
             } else if (msg.action === 'comment') {
                 await commentOnIssue(target);
+            } else if (msg.action === 'submitComment') {
+                const issue = resolveIssueFromArg(target, state);
+                const text = String(msg.body || '').trim();
+                if (issue && state.repo && text) {
+                    await runMutation(`Comentando en #${issue.number}...`, () =>
+                        gh.commentIssue({
+                            owner: state.repo.owner,
+                            repo: state.repo.repo,
+                            number: issue.number,
+                            body: text,
+                            cwd: getWorkspaceCwd(),
+                        })
+                    );
+                }
             } else if (msg.action === 'closeIssue') {
                 await closeTargetIssue(target);
             } else if (msg.action === 'reopenIssue') {
