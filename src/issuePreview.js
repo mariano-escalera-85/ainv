@@ -881,11 +881,23 @@ function buildPreviewHtml({ issue, meta, details, model }) {
     const submitBtn = document.getElementById('submitCommentBtn');
     const commentInput = document.getElementById('commentInput');
     if (submitBtn && commentInput) {
+        commentInput.addEventListener('input', () => {
+            vscode.postMessage({
+                action: 'draftState',
+                number: ${issue.number},
+                hasDraft: commentInput.value.trim().length > 0,
+            });
+        });
         submitBtn.addEventListener('click', () => {
             const text = commentInput.value.trim();
             if (!text) return;
             submitBtn.disabled = true;
             submitBtn.textContent = 'Posting…';
+            vscode.postMessage({
+                action: 'draftState',
+                number: ${issue.number},
+                hasDraft: false,
+            });
             vscode.postMessage({
                 action: 'submitComment',
                 number: ${issue.number},
@@ -903,9 +915,21 @@ class IssuePreviewManager {
         this.handlers = handlers;
         this.panel = null;
         this.currentNumber = null;
+        this.hasDraft = false;
+    }
+
+    setDraftState(hasDraft) {
+        this.hasDraft = Boolean(hasDraft);
+    }
+
+    isDraftActive() {
+        return this.hasDraft;
     }
 
     async show(issueNumber) {
+        if (this.currentNumber !== issueNumber) {
+            this.hasDraft = false;
+        }
         this.currentNumber = issueNumber;
         if (!this.panel) {
             this.panel = vscode.window.createWebviewPanel(
@@ -917,6 +941,7 @@ class IssuePreviewManager {
             this.panel.onDidDispose(() => {
                 this.panel = null;
                 this.currentNumber = null;
+                this.hasDraft = false;
             });
             this.panel.webview.onDidReceiveMessage(async (msg) => {
                 await this.handlers.onMessage(msg, this.currentNumber);
@@ -925,13 +950,15 @@ class IssuePreviewManager {
             this.panel.reveal(vscode.ViewColumn.Active);
         }
 
-        await this.refreshCurrent();
+        await this.refreshCurrent({ silent: false });
     }
 
-    async refreshCurrent() {
+    async refreshCurrent({ silent = false } = {}) {
         if (!this.panel || this.currentNumber === null) return;
+        if (silent && this.hasDraft) return;
         const data = await this.handlers.loadPreviewData(this.currentNumber);
         if (!data || !this.panel) return;
+        if (silent && this.hasDraft) return;
         this.panel.title = `#${data.issue.number} ${data.issue.title.slice(0, 32)}`;
         this.panel.webview.html = buildPreviewHtml(data);
     }

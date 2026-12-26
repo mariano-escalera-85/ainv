@@ -19,6 +19,9 @@ Extensión ligera (cero dependencias de runtime) para **Antigravity IDE / VS Cod
   - Abrir en GitHub en el navegador.
   - Alternar etiqueta `in-progress`, comentar, cerrar o reabrir issue.
   - Filtrar por texto preservando ancestros y alternar visibilidad de cerrados.
+- **Auto-refresco inteligente**:
+  - Se actualiza automáticamente al recuperar el foco de la ventana del IDE (`refreshOnWindowFocus`), al detectar commits/merges/cambios de rama en `.git/` (`refreshOnGitChange`, con *debounce* de `1.5 s`) y por intervalo (`autoRefreshMinutes`), respetando un *cooldown* configurable (`refreshCooldownSeconds`, default `30 s`).
+  - Protege borradores de comentarios: si estás escribiendo un comentario en el panel, el auto-refresco actualiza los árboles laterales sin borrar tu texto.
 
 ## Requisitos
 

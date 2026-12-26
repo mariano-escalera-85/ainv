@@ -257,6 +257,22 @@
           "minimum": 0,
           "description": "Intervalo en minutos para refrescar automáticamente el roadmap (0 desactiva el auto-refresco)."
         },
+        "githubRoadmapTree.refreshOnWindowFocus": {
+          "type": "boolean",
+          "default": true,
+          "description": "Refrescar automáticamente al recuperar el foco de la ventana del IDE (respetando el cooldown)."
+        },
+        "githubRoadmapTree.refreshOnGitChange": {
+          "type": "boolean",
+          "default": true,
+          "description": "Refrescar automáticamente al detectar commits, merges o cambios de rama en .git/ (respetando el cooldown)."
+        },
+        "githubRoadmapTree.refreshCooldownSeconds": {
+          "type": "number",
+          "default": 30,
+          "minimum": 5,
+          "description": "Tiempo mínimo en segundos entre refrescos automáticos disparados por foco o cambios en git."
+        },
         "githubRoadmapTree.implementCommandTemplate": {
           "type": "string",
           "default": "/implement #{number}",

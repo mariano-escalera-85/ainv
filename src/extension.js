@@ -5,6 +5,7 @@ const gh = require('./githubClient');
 const { buildRoadmapModel } = require('./treeModel');
 const { FrontierTreeProvider, RoadmapTreeProvider } = require('./treeProviders');
 const { IssuePreviewManager } = require('./issuePreview');
+const { createRefreshScheduler } = require('./refreshScheduler');
 
 function getWorkspaceCwd() {
     const folders = vscode.workspace.workspaceFolders;
@@ -20,6 +21,9 @@ function getConfig() {
         repository: (cfg.get('repository') || '').trim(),
         showChecklists: cfg.get('showChecklists', true),
         autoRefreshMinutes: Number(cfg.get('autoRefreshMinutes', 5)),
+        refreshOnWindowFocus: cfg.get('refreshOnWindowFocus', true),
+        refreshOnGitChange: cfg.get('refreshOnGitChange', true),
+        refreshCooldownSeconds: Number(cfg.get('refreshCooldownSeconds', 30)),
         implementCommandTemplate: cfg.get('implementCommandTemplate', '/implement #{number}'),
         grillCommandTemplate: cfg.get('grillCommandTemplate', '/grill-with-docs #{number}'),
         triageCommandTemplate: cfg.get('triageCommandTemplate', '/triage #{number}'),
@@ -126,9 +130,10 @@ function activate(context) {
                 const cwd = getWorkspaceCwd();
                 const repo = await ensureRepo();
                 state.rawData = await gh.fetchRoadmapData({ owner: repo.owner, repo: repo.repo, cwd });
+                scheduler.markRefreshed();
                 rebuildModel();
                 if (previewManager) {
-                    await previewManager.refreshCurrent();
+                    await previewManager.refreshCurrent({ silent });
                 }
             } catch (err) {
                 state.error = err.message || String(err);
@@ -314,6 +319,8 @@ function activate(context) {
                 await closeTargetIssue(target);
             } else if (msg.action === 'reopenIssue') {
                 await reopenTargetIssue(target);
+            } else if (msg.action === 'draftState') {
+                previewManager.setDraftState(Boolean(msg.hasDraft));
             } else if (msg.action === 'toggleChecklist') {
                 const issue = resolveIssueFromArg(target, state);
                 if (issue) {
@@ -402,14 +409,42 @@ function activate(context) {
                 lineIndex: element.item.lineIndex,
                 checked: !element.item.checked,
             });
-        }),
-        vscode.workspace.onDidChangeConfiguration((e) => {
-            if (e.affectsConfiguration('githubRoadmapTree')) {
-                rebuildModel();
-                setupTimer();
-            }
         })
     );
+
+    const scheduler = createRefreshScheduler({
+        getCooldownMs: () => Math.max(5, getConfig().refreshCooldownSeconds) * 1000,
+        isLoading: () => state.loading,
+        onTrigger: () => {
+            refresh({ silent: true });
+        },
+    });
+
+    let gitWatchers = [];
+    const disposeGitWatchers = () => {
+        for (const w of gitWatchers) {
+            w.dispose();
+        }
+        gitWatchers = [];
+    };
+
+    const setupGitWatchers = () => {
+        disposeGitWatchers();
+        if (!getConfig().refreshOnGitChange) return;
+        const folders = vscode.workspace.workspaceFolders || [];
+        const onGitEvent = () => {
+            if (getConfig().refreshOnGitChange) {
+                scheduler.requestRefresh({ reason: 'git', debounceMs: 1500 });
+            }
+        };
+        for (const folder of folders) {
+            const pattern = new vscode.RelativePattern(folder, '.git/{HEAD,logs/HEAD,FETCH_HEAD}');
+            const watcher = vscode.workspace.createFileSystemWatcher(pattern, false, false, true);
+            watcher.onDidChange(onGitEvent);
+            watcher.onDidCreate(onGitEvent);
+            gitWatchers.push(watcher);
+        }
+    };
 
     let timer = null;
     const setupTimer = () => {
@@ -425,11 +460,32 @@ function activate(context) {
         }
     };
     setupTimer();
-    context.subscriptions.push({
-        dispose: () => {
-            if (timer) clearInterval(timer);
-        },
-    });
+    setupGitWatchers();
+
+    context.subscriptions.push(
+        scheduler,
+        vscode.window.onDidChangeWindowState((e) => {
+            if (e.focused && getConfig().refreshOnWindowFocus) {
+                scheduler.requestRefresh({ reason: 'focus', debounceMs: 0 });
+            }
+        }),
+        vscode.workspace.onDidChangeWorkspaceFolders(() => {
+            setupGitWatchers();
+        }),
+        vscode.workspace.onDidChangeConfiguration((e) => {
+            if (e.affectsConfiguration('githubRoadmapTree')) {
+                rebuildModel();
+                setupTimer();
+                setupGitWatchers();
+            }
+        }),
+        {
+            dispose: () => {
+                if (timer) clearInterval(timer);
+                disposeGitWatchers();
+            },
+        }
+    );
 
     // Carga inicial automática
     refresh({ silent: true });
