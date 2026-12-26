@@ -4,64 +4,90 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const { pathToFileURL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const extId = `${pkg.publisher}.${pkg.name}`;
 const folderName = `${extId}-${pkg.version}`;
 
-const ANTIGRAVITY_EXT_ROOT = path.join(os.homedir(), '.antigravity', 'extensions');
-const TARGET_DIR = path.join(ANTIGRAVITY_EXT_ROOT, folderName);
-const EXTENSIONS_JSON = path.join(ANTIGRAVITY_EXT_ROOT, 'extensions.json');
-
-if (!fs.existsSync(ANTIGRAVITY_EXT_ROOT)) {
-    throw new Error(`No existe ${ANTIGRAVITY_EXT_ROOT}. ¿Está instalado Antigravity IDE?`);
-}
-
-// 1. Limpiar versiones previas del mismo extId
-for (const entry of fs.readdirSync(ANTIGRAVITY_EXT_ROOT)) {
-    if (entry.startsWith(`${extId}-`)) {
-        fs.rmSync(path.join(ANTIGRAVITY_EXT_ROOT, entry), { recursive: true, force: true });
+function resolveTargetRoots(argv) {
+    const dirArg = argv.find((a) => a.startsWith('--dir='));
+    if (dirArg) {
+        const custom = path.resolve(dirArg.slice('--dir='.length).trim());
+        if (!fs.existsSync(custom)) {
+            throw new Error(`No existe el directorio indicado: ${custom}`);
+        }
+        return [custom];
     }
+
+    const candidates = [
+        path.join(os.homedir(), '.antigravity-ide', 'extensions'),
+        path.join(os.homedir(), '.antigravity', 'extensions'),
+    ];
+    const found = candidates.filter((dir) => fs.existsSync(dir));
+    if (found.length === 0) {
+        throw new Error(`No se encontró ningún directorio de extensiones en: ${candidates.join(', ')}`);
+    }
+    return found;
 }
 
-// 2. Copiar archivos de la extensión
-fs.mkdirSync(TARGET_DIR, { recursive: true });
-for (const entry of ['package.json', 'README.md', 'LICENSE', 'src', 'media']) {
-    fs.cpSync(path.join(ROOT, entry), path.join(TARGET_DIR, entry), { recursive: true });
+function installIntoRoot(extRoot) {
+    const targetDir = path.join(extRoot, folderName);
+    const extensionsJson = path.join(extRoot, 'extensions.json');
+
+    // 1. Limpiar versiones previas del mismo extId
+    for (const entry of fs.readdirSync(extRoot)) {
+        if (entry.startsWith(`${extId}-`)) {
+            fs.rmSync(path.join(extRoot, entry), { recursive: true, force: true });
+        }
+    }
+
+    // 2. Copiar archivos de la extensión
+    fs.mkdirSync(targetDir, { recursive: true });
+    for (const entry of ['package.json', 'README.md', 'LICENSE', 'src', 'media']) {
+        fs.cpSync(path.join(ROOT, entry), path.join(targetDir, entry), { recursive: true });
+    }
+
+    // 3. Registrar en extensions.json con respaldo previo
+    let list = [];
+    if (fs.existsSync(extensionsJson)) {
+        const raw = fs.readFileSync(extensionsJson, 'utf8');
+        fs.writeFileSync(`${extensionsJson}.bak`, raw);
+        list = JSON.parse(raw);
+    }
+
+    list = list.filter((item) => !(item && item.identifier && item.identifier.id === extId));
+    list.push({
+        identifier: { id: extId },
+        version: pkg.version,
+        location: {
+            $mid: 1,
+            fsPath: targetDir,
+            external: pathToFileURL(targetDir).href,
+            path: targetDir,
+            scheme: 'file',
+        },
+        relativeLocation: folderName,
+        metadata: {
+            isApplicationScoped: false,
+            isMachineScoped: false,
+            isBuiltin: false,
+            installedTimestamp: Date.now(),
+            pinned: false,
+            source: 'vsix',
+        },
+    });
+
+    fs.writeFileSync(extensionsJson, JSON.stringify(list));
+
+    console.log(`Instalada extensión ${extId}@${pkg.version} en:`);
+    console.log(`  ${targetDir}`);
+    console.log(`  Registrada en: ${extensionsJson} (respaldo en .bak)`);
 }
 
-// 3. Registrar en extensions.json con respaldo previo
-let list = [];
-if (fs.existsSync(EXTENSIONS_JSON)) {
-    const raw = fs.readFileSync(EXTENSIONS_JSON, 'utf8');
-    fs.writeFileSync(`${EXTENSIONS_JSON}.bak`, raw);
-    list = JSON.parse(raw);
+const roots = resolveTargetRoots(process.argv.slice(2));
+for (const extRoot of roots) {
+    installIntoRoot(extRoot);
 }
-
-list = list.filter((item) => !(item && item.identifier && item.identifier.id === extId));
-list.push({
-    identifier: { id: extId },
-    version: pkg.version,
-    location: {
-        $mid: 1,
-        path: TARGET_DIR,
-        scheme: 'file',
-    },
-    relativeLocation: folderName,
-    metadata: {
-        isApplicationScoped: false,
-        isMachineScoped: false,
-        isBuiltin: false,
-        installedTimestamp: Date.now(),
-        pinned: false,
-        source: 'vsix',
-    },
-});
-
-fs.writeFileSync(EXTENSIONS_JSON, JSON.stringify(list));
-
-console.log(`Instalada extensión ${extId}@${pkg.version} en:`);
-console.log(`  ${TARGET_DIR}`);
-console.log(`Registrada en: ${EXTENSIONS_JSON} (respaldo en .bak)`);
 console.log('Recarga Antigravity IDE: Ctrl+Shift+P -> Developer: Reload Window');

@@ -31,7 +31,7 @@ Extensión ligera (cero dependencias de runtime) para **Antigravity IDE / VS Cod
 ```bash
 npm test                     # Pruebas unitarias (node:test, 0 deps)
 npm run package              # Empaqueta dist/github-roadmap-tree-0.1.0.vsix
-npm run install:antigravity  # Instala en ~/.antigravity/extensions y registra extensions.json
+npm run install:antigravity  # Instala en ~/.antigravity-ide/extensions y registra extensions.json
 ```
 
-Después de instalar, recarga la ventana del IDE: `Ctrl+Shift+P` → `Developer: Reload Window`.
+Después de instalar, recarga la ventana del IDE: `Ctrl+Shift+P` → `Developer: Reload Window`. El ícono **GitHub Roadmap** aparecerá en tu barra de actividades (junto a *Explorer* y *Extensions*, respetando `"workbench.sideBar.location"`).
