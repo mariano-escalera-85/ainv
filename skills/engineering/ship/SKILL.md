@@ -13,7 +13,7 @@ Publica el trabajo ya commiteado de un ticket y lo cierra siguiendo el protocolo
 - Identifica `#N` desde el argumento del usuario o desde los mensajes de commit pendientes por publicar; si falta o es ambiguo, pregunta.
 - Lee la configuración del tracker del proyecto (`docs/agents/issue-tracker.md` o `AGENTS.md`) y confirma el repositorio objetivo antes de ejecutar acciones remotas.
 - Verifica que el árbol esté limpio (`git status --porcelain` vacío) y que existan commits por publicar (`git rev-list --count @{u}..HEAD > 0`, o rama nueva sin upstream). Si hay cambios sin commitear o nada que publicar, detente e informa.
-- Fija `BASE`: `git rev-parse @{u}` si existe upstream, o `git merge-base HEAD <rama-base>` en una rama nueva.
+- Fija `BASE`: `git rev-parse @{u}` si existe upstream, o `git merge-base HEAD <rama-base>` en una rama nueva. Si entre `BASE` y `HEAD` hay commits previos ajenos a `#N`, fija también `TICKET_BASE` (el padre del primer commit de `#N`) para no mezclar ruido en `code-review`.
 
 **Criterio de cierre**: `#N`, repositorio objetivo, `HEAD` y `BASE` confirmados, con árbol limpio y al menos un commit por publicar.
 
@@ -26,8 +26,9 @@ Publica el trabajo ya commiteado de un ticket y lo cierra siguiendo el protocolo
 
 ### 3. Revisión final condicional (`code-review`)
 
-- Si ya se ejecutó `code-review` en esta conversación cubriendo `BASE..HEAD` (incluidos commits de corrección posteriores) y el usuario no pasó `--review`, omite repetirla.
-- De lo contrario, invoca el skill `code-review` usando `BASE` como punto fijo:
+- Si ya se ejecutó `code-review` en esta conversación cubriendo el rango del ticket hasta `HEAD` y el usuario no pasó `--review`, omite repetirla.
+- Si ya se ejecutó `code-review` hasta un commit `R` y solo hubo fixes o refactors acotados posteriores (`R..HEAD`), invoca `code-review` únicamente sobre el delta `R` (salvo que el usuario pase `--review`).
+- De lo contrario, invoca el skill `code-review` usando `TICKET_BASE` (o `BASE` si no aplica) como punto fijo:
   - Si no hay violaciones duras ni faltantes/errores de spec, avanza.
   - Si el ajuste es mecánico y acotado, corrige, re-ejecuta los checks afectados y commitea el fix sobre la rama actual.
   - Si requiere una decisión de producto o arquitectura, detente y consulta al usuario.
