@@ -1,0 +1,315 @@
+{
+  "name": "github-roadmap-tree",
+  "displayName": "GitHub Roadmap Tree",
+  "description": "Vista jerárquica en árbol de GitHub Issues (Milestones, Sub-issues, Dependencias blocked_by, Frontera Activa y Checklists) con acciones rápidas y previsualización en Antigravity IDE / VS Code.",
+  "version": "0.1.0",
+  "publisher": "mariano-escalera",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "keywords": [
+    "github",
+    "issues",
+    "roadmap",
+    "sub-issues",
+    "tree",
+    "antigravity"
+  ],
+  "main": "./src/extension.js",
+  "activationEvents": [
+    "onView:githubRoadmapTree.frontier",
+    "onView:githubRoadmapTree.roadmap",
+    "onCommand:githubRoadmapTree.refresh"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "package": "node scripts/package-vsix.cjs",
+    "install:antigravity": "node scripts/install-antigravity.cjs"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "githubRoadmapTree",
+          "title": "GitHub Roadmap",
+          "icon": "media/roadmap-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "githubRoadmapTree": [
+        {
+          "id": "githubRoadmapTree.frontier",
+          "name": "Frontera y Acciones",
+          "contextualTitle": "Frontera y Acciones"
+        },
+        {
+          "id": "githubRoadmapTree.roadmap",
+          "name": "Roadmap Jerárquico",
+          "contextualTitle": "Roadmap Jerárquico"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "githubRoadmapTree.refresh",
+        "title": "Refrescar Roadmap",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "githubRoadmapTree.toggleClosed",
+        "title": "Mostrar / Ocultar Cerrados",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "githubRoadmapTree.filterByText",
+        "title": "Filtrar Issues...",
+        "icon": "$(search)"
+      },
+      {
+        "command": "githubRoadmapTree.clearFilter",
+        "title": "Limpiar Filtro",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "githubRoadmapTree.switchRepository",
+        "title": "Cambiar Repositorio...",
+        "icon": "$(repo)"
+      },
+      {
+        "command": "githubRoadmapTree.openPreview",
+        "title": "Ver Detalle en Editor",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "githubRoadmapTree.openInBrowser",
+        "title": "Abrir en GitHub",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "githubRoadmapTree.copyImplementCmd",
+        "title": "Copiar /implement #N",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "githubRoadmapTree.copyGrillCmd",
+        "title": "Copiar /grill-with-docs #N",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "githubRoadmapTree.copyTriageCmd",
+        "title": "Copiar /triage #N",
+        "icon": "$(tag)"
+      },
+      {
+        "command": "githubRoadmapTree.copyIssueRef",
+        "title": "Copiar #N y título",
+        "icon": "$(clippy)"
+      },
+      {
+        "command": "githubRoadmapTree.toggleInProgress",
+        "title": "Alternar etiqueta in-progress",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "githubRoadmapTree.commentIssue",
+        "title": "Comentar en Issue...",
+        "icon": "$(comment-add)"
+      },
+      {
+        "command": "githubRoadmapTree.closeIssue",
+        "title": "Cerrar Issue (completed)",
+        "icon": "$(check)"
+      },
+      {
+        "command": "githubRoadmapTree.reopenIssue",
+        "title": "Reabrir Issue",
+        "icon": "$(issues)"
+      },
+      {
+        "command": "githubRoadmapTree.toggleChecklistItem",
+        "title": "Marcar / Desmarcar Checklist",
+        "icon": "$(checklist)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "githubRoadmapTree.refresh",
+          "when": "view == githubRoadmapTree.frontier || view == githubRoadmapTree.roadmap",
+          "group": "navigation@1"
+        },
+        {
+          "command": "githubRoadmapTree.filterByText",
+          "when": "view == githubRoadmapTree.frontier || view == githubRoadmapTree.roadmap",
+          "group": "navigation@2"
+        },
+        {
+          "command": "githubRoadmapTree.clearFilter",
+          "when": "(view == githubRoadmapTree.frontier || view == githubRoadmapTree.roadmap) && githubRoadmapTree.hasFilter",
+          "group": "navigation@3"
+        },
+        {
+          "command": "githubRoadmapTree.toggleClosed",
+          "when": "view == githubRoadmapTree.roadmap",
+          "group": "navigation@4"
+        },
+        {
+          "command": "githubRoadmapTree.switchRepository",
+          "when": "view == githubRoadmapTree.frontier || view == githubRoadmapTree.roadmap",
+          "group": "1_config@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "githubRoadmapTree.copyImplementCmd",
+          "when": "viewItem =~ /^issueOpen/",
+          "group": "inline@1"
+        },
+        {
+          "command": "githubRoadmapTree.openInBrowser",
+          "when": "viewItem =~ /^issue/",
+          "group": "inline@2"
+        },
+        {
+          "command": "githubRoadmapTree.openPreview",
+          "when": "viewItem =~ /^issue/",
+          "group": "1_open@1"
+        },
+        {
+          "command": "githubRoadmapTree.openInBrowser",
+          "when": "viewItem =~ /^issue/",
+          "group": "1_open@2"
+        },
+        {
+          "command": "githubRoadmapTree.copyImplementCmd",
+          "when": "viewItem =~ /^issue/",
+          "group": "2_copy@1"
+        },
+        {
+          "command": "githubRoadmapTree.copyGrillCmd",
+          "when": "viewItem =~ /^issue/",
+          "group": "2_copy@2"
+        },
+        {
+          "command": "githubRoadmapTree.copyTriageCmd",
+          "when": "viewItem =~ /^issue/",
+          "group": "2_copy@3"
+        },
+        {
+          "command": "githubRoadmapTree.copyIssueRef",
+          "when": "viewItem =~ /^issue/",
+          "group": "2_copy@4"
+        },
+        {
+          "command": "githubRoadmapTree.toggleInProgress",
+          "when": "viewItem =~ /^issueOpen/",
+          "group": "3_actions@1"
+        },
+        {
+          "command": "githubRoadmapTree.commentIssue",
+          "when": "viewItem =~ /^issue/",
+          "group": "3_actions@2"
+        },
+        {
+          "command": "githubRoadmapTree.closeIssue",
+          "when": "viewItem =~ /^issueOpen/",
+          "group": "4_state@1"
+        },
+        {
+          "command": "githubRoadmapTree.reopenIssue",
+          "when": "viewItem == issueClosed",
+          "group": "4_state@1"
+        },
+        {
+          "command": "githubRoadmapTree.toggleChecklistItem",
+          "when": "viewItem == checklistItem",
+          "group": "inline@1"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "GitHub Roadmap Tree",
+      "properties": {
+        "githubRoadmapTree.repository": {
+          "type": "string",
+          "default": "",
+          "description": "Repositorio objetivo en formato owner/repo. Déjalo vacío para autodetectarlo desde el workspace actual con `gh repo view`."
+        },
+        "githubRoadmapTree.showClosed": {
+          "type": "boolean",
+          "default": false,
+          "description": "Mostrar issues cerrados en el árbol de Roadmap Jerárquico."
+        },
+        "githubRoadmapTree.showChecklists": {
+          "type": "boolean",
+          "default": true,
+          "description": "Expandir checklists Markdown (- [ ] / - [x]) como hijos de cada issue."
+        },
+        "githubRoadmapTree.autoRefreshMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 0,
+          "description": "Intervalo en minutos para refrescar automáticamente el roadmap (0 desactiva el auto-refresco)."
+        },
+        "githubRoadmapTree.implementCommandTemplate": {
+          "type": "string",
+          "default": "/implement #{number}",
+          "description": "Plantilla al copiar el comando de implementación."
+        },
+        "githubRoadmapTree.grillCommandTemplate": {
+          "type": "string",
+          "default": "/grill-with-docs #{number}",
+          "description": "Plantilla al copiar el comando de grilling."
+        },
+        "githubRoadmapTree.triageCommandTemplate": {
+          "type": "string",
+          "default": "/triage #{number}",
+          "description": "Plantilla al copiar el comando de triage."
+        },
+        "githubRoadmapTree.humanGateLabels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "ready-for-human",
+            "type:accounting-gate"
+          ],
+          "description": "Etiquetas que clasifican un issue abierto como puerta humana / decisión pendiente."
+        },
+        "githubRoadmapTree.inProgressLabel": {
+          "type": "string",
+          "default": "in-progress",
+          "description": "Etiqueta que marca un issue como en progreso."
+        },
+        "githubRoadmapTree.blockedLabel": {
+          "type": "string",
+          "default": "blocked",
+          "description": "Etiqueta adicional que marca un issue como bloqueado aunque no tenga aristas blocked_by."
+        },
+        "githubRoadmapTree.triageLabels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "needs-triage",
+            "needs-info"
+          ],
+          "description": "Etiquetas que clasifican un issue como pendiente de clasificación."
+        },
+        "githubRoadmapTree.readyForAgentLabel": {
+          "type": "string",
+          "default": "ready-for-agent",
+          "description": "Etiqueta priorizada al ordenar la Frontera Activa."
+        }
+      }
+    }
+  }
+}
