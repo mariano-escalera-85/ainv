@@ -1,0 +1,18 @@
+{
+  "name": "ainv",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ambiente de desarrollo agéntico: skills, extensiones de IDE y herramientas.",
+  "workspaces": [
+    "extensions/*"
+  ],
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "sync:skills": "node scripts/sync-skills.mjs",
+    "sync:skills:update": "node scripts/sync-skills.mjs --update",
+    "install:extensions": "node scripts/install-extensions.mjs",
+    "package:extensions": "npm --workspaces --if-present run package",
+    "test": "npm --workspaces --if-present run test",
+    "check": "npm test && node scripts/sync-skills.mjs --check"
+  }
+}

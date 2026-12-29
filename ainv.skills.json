@@ -1,0 +1,65 @@
+{
+  "upstream": [
+    {
+      "name": "mattpocock-skills",
+      "repo": "https://github.com/mattpocock/skills.git",
+      "branch": "main",
+      "installPath": "~/.agents/mattpocock-skills",
+      "categories": [
+        {
+          "subpath": "skills/engineering",
+          "include_only": [
+            "ask-matt",
+            "setup-matt-pocock-skills",
+            "grill-with-docs",
+            "domain-modeling",
+            "to-spec",
+            "to-tickets",
+            "implement",
+            "implement-spec",
+            "tdd",
+            "code-review",
+            "codebase-design",
+            "improve-codebase-architecture",
+            "diagnosing-bugs",
+            "pr",
+            "retro",
+            "wayfinder",
+            "triage",
+            "research",
+            "prototype",
+            "wizard"
+          ]
+        },
+        {
+          "subpath": "skills/productivity",
+          "include_only": [
+            "grilling",
+            "handoff",
+            "wait-what",
+            "to-questionnaire",
+            "writing-for-agents"
+          ]
+        }
+      ]
+    }
+  ],
+  "local": {
+    "root": "skills",
+    "categories": [
+      "engineering",
+      "productivity"
+    ]
+  },
+  "legacyPaths": [
+    "~/Code/mariano-skills/skills/engineering",
+    "~/Code/mariano-skills/skills/productivity"
+  ],
+  "targets": {
+    "antigravitySkillsJson": "~/.gemini/config/skills.json",
+    "symlinkDirs": [
+      "~/.agents/skills",
+      "~/.claude/skills"
+    ]
+  }
+}

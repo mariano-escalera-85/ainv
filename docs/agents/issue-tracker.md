@@ -1,0 +1,52 @@
+# Issue Tracker: GitHub Issues
+
+Cuando `ainv` tenga un repositorio remoto en GitHub, sus specs, tickets, bugs y mejoras vivirán como **GitHub Issues** gestionados mediante el CLI oficial `gh`, usando la propia extensión `roadmap` y los skills `issue-grouping`, `to-spec`, `to-tickets`, `implement` y `ship`.
+
+## Convenciones Operativas (`gh` CLI)
+
+- **Verificar repositorio objetivo (obligatorio al iniciar sesión)**:
+  ```bash
+  gh repo view --json nameWithOwner
+  ```
+  Confirma que apunta al repo remoto de `ainv` antes de crear o editar issues.
+- **Crear issue**:
+  ```bash
+  gh issue create --title "..." --body "$(cat <<'EOF'
+  ...
+  EOF
+  )"
+  ```
+- **Leer un issue**:
+  ```bash
+  gh issue view <number> --json number,title,body,labels,comments
+  ```
+- **Sub-issues (Spec → Tickets)**:
+  ```bash
+  gh issue create --parent <parent> --title "..." --body "..."
+  # o después de crearlo:
+  gh issue edit <parent> --add-sub-issue <child>
+  ```
+  Incluye `Part of #<parent>` al inicio del cuerpo del ticket hijo como respaldo legible.
+- **Dependencias de bloqueo (`Blocked by`)**:
+  ```bash
+  gh issue create --blocked-by <n1>,<n2> --title "..." --body "..."
+  # o después de crearlo:
+  gh issue edit <child> --add-blocked-by <blocker>
+  ```
+- **Comentar y cerrar un issue**:
+  Publica primero el resumen de resolución (`gh issue comment <number> --body "..."`) y después cierra (`gh issue close <number> --reason completed`).
+
+## Pull Requests como Superficie de Triage
+
+**PRs as a request surface: no.**
+
+## Agrupación en Milestones
+
+- Los tickets ejecutables se agrupan en Milestones ordenados (`NN · <Grupo>`) siguiendo el skill `issue-grouping`, conservando `parent`, `blockedBy` y las etiquetas de [triage-labels.md](triage-labels.md).
+- El issue **Spec padre** lleva la etiqueta `spec` y permanece sin Milestone.
+- Cierra un Milestone cuando todos sus tickets estén completados (`open_issues == 0` y `closed_issues > 0`).
+
+## Referencias para Otros Skills
+
+- **"publish to the issue tracker"** (`/to-spec`, `/to-tickets`) → `gh issue create`, sub-issues / `blocked-by` nativos, `--milestone "NN · <Grupo>"` y etiqueta `spec` al Spec padre.
+- **"fetch the relevant ticket"** (`/implement`, `/triage`) → `gh issue view <n> --json number,title,body,labels,comments`.
