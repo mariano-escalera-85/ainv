@@ -46,6 +46,10 @@ Cuando `ainv` tenga un repositorio remoto en GitHub, sus specs, tickets, bugs y 
 - El issue **Spec padre** lleva la etiqueta `spec` y permanece sin Milestone.
 - Cierra un Milestone cuando todos sus tickets estén completados (`open_issues == 0` y `closed_issues > 0`).
 
+## Bandeja de Notas de Revisión (`nota-revision`)
+
+Los hallazgos capturados durante exploración o análisis se almacenan en una bandeja persistente *append-only* gestionada por `/registrar-nota` y `/notas-a-tickets` siguiendo [skills/engineering/registrar-nota/PROTOCOL.md](../../skills/engineering/registrar-nota/PROTOCOL.md) (incluyendo el fallback local offline).
+
 ## Referencias para Otros Skills
 
 - **"publish to the issue tracker"** (`/to-spec`, `/to-tickets`) → `gh issue create`, sub-issues / `blocked-by` nativos, `--milestone "NN · <Grupo>"` y etiqueta `spec` al Spec padre.

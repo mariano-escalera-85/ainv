@@ -14,3 +14,4 @@ Etiquetas auxiliares del flujo de `roadmap` e `issue-grouping`:
 
 - `spec`: issue padre de una iniciativa o fase (sin Milestone).
 - `blocked`: bloqueo manual adicional cuando no hay arista nativa `blocked_by`.
+- `nota-revision`: bandeja *append-only* de notas de revisión pendientes de elevar a tickets (sin Milestone).
