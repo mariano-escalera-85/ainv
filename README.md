@@ -6,7 +6,8 @@ Repositorio personal de skills para agentes de ingeniería. Está pensado para c
 
 | Skill | Categoría | Invocación | Descripción |
 | :--- | :--- | :--- | :--- |
-| [`ship`](skills/engineering/ship/SKILL.md) | `engineering` | `/ship #N` | Publica los commits locales de un ticket, verifica checks y `code-review` si faltan, cierra el issue y muestra el siguiente ticket desbloqueado. |
+| [`ship`](skills/engineering/ship/SKILL.md) | `engineering` | `/ship [#N ... \| --all \| --milestone "<M>"]` | Publica los commits locales de uno o varios tickets (con filtro opcional por Milestone), verifica checks y `code-review` si faltan, cierra los issues y muestra la siguiente frontera desbloqueada. |
+| [`issue-grouping`](skills/engineering/issue-grouping/SKILL.md) | `engineering` | Automático / `/issue-grouping [#spec]` | Agrupa tickets en Milestones ordenados por dominio y dependencias durante `/to-tickets` o sobre un backlog existente. |
 
 ## Instalación global
 
