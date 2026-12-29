@@ -121,7 +121,7 @@ function makeIssueTreeItem(node, { showChecklists = true, compact = false, defau
     item.description = buildIssueDescription(node, { compact });
     item.tooltip = buildIssueTooltip(issue, meta);
     item.command = {
-        command: 'githubRoadmapTree.openPreview',
+        command: 'roadmap.openPreview',
         title: 'Ver Detalle en Editor',
         arguments: [node],
     };
@@ -246,7 +246,7 @@ class RoadmapTreeProvider {
             item.tooltip = c.checked ? 'Completado — clic para desmarcar en GitHub' : 'Pendiente — clic para marcar en GitHub';
             item.contextValue = 'checklistItem';
             item.command = {
-                command: 'githubRoadmapTree.toggleChecklistItem',
+                command: 'roadmap.toggleChecklistItem',
                 title: 'Alternar Checklist',
                 arguments: [element],
             };

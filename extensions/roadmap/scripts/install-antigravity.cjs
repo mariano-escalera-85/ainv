@@ -10,6 +10,7 @@ const ROOT = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const extId = `${pkg.publisher}.${pkg.name}`;
 const folderName = `${extId}-${pkg.version}`;
+const LEGACY_EXT_IDS = ['mariano-escalera.github-roadmap-tree'];
 
 function resolveTargetRoots(argv) {
     const dirArg = argv.find((a) => a.startsWith('--dir='));
@@ -36,9 +37,10 @@ function installIntoRoot(extRoot) {
     const targetDir = path.join(extRoot, folderName);
     const extensionsJson = path.join(extRoot, 'extensions.json');
 
-    // 1. Limpiar versiones previas del mismo extId
+    // 1. Limpiar versiones previas del mismo extId y de IDs legados
+    const idsToClean = [extId, ...LEGACY_EXT_IDS];
     for (const entry of fs.readdirSync(extRoot)) {
-        if (entry.startsWith(`${extId}-`)) {
+        if (idsToClean.some((id) => entry.startsWith(`${id}-`))) {
             fs.rmSync(path.join(extRoot, entry), { recursive: true, force: true });
         }
     }
@@ -57,7 +59,7 @@ function installIntoRoot(extRoot) {
         list = JSON.parse(raw);
     }
 
-    list = list.filter((item) => !(item && item.identifier && item.identifier.id === extId));
+    list = list.filter((item) => !(item && item.identifier && idsToClean.includes(item.identifier.id)));
     list.push({
         identifier: { id: extId },
         version: pkg.version,

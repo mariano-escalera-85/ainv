@@ -1,4 +1,4 @@
-# GitHub Roadmap Tree
+# Roadmap
 
 Extensión ligera (cero dependencias de runtime) para **Antigravity IDE / VS Code** que muestra en la barra lateral una vista jerárquica viva de **GitHub Issues**, usando el CLI oficial `gh` ya autenticado.
 
@@ -31,10 +31,20 @@ Extensión ligera (cero dependencias de runtime) para **Antigravity IDE / VS Cod
 
 ## Comandos de desarrollo
 
+Desde `extensions/roadmap/`:
+
 ```bash
 npm test                     # Pruebas unitarias (node:test, 0 deps)
-npm run package              # Empaqueta dist/github-roadmap-tree-0.1.0.vsix
-npm run install:antigravity  # Instala en ~/.antigravity-ide/extensions y registra extensions.json
+npm run package              # Empaqueta dist/roadmap-0.1.0.vsix
+npm run install:antigravity  # Instala en ~/.antigravity-ide/extensions y ~/.antigravity/extensions (limpia github-roadmap-tree legado)
 ```
 
-Después de instalar, recarga la ventana del IDE: `Ctrl+Shift+P` → `Developer: Reload Window`. El ícono **GitHub Roadmap** aparecerá en tu barra de actividades (junto a *Explorer* y *Extensions*, respetando `"workbench.sideBar.location"`).
+Desde la raíz de `ainv`:
+
+```bash
+npm test                     # Ejecuta tests de todos los workspaces
+npm run package:extensions   # Empaqueta todas las extensiones
+npm run install:extensions   # Instala todas las extensiones en Antigravity IDE
+```
+
+Después de instalar, recarga la ventana del IDE: `Ctrl+Shift+P` → `Developer: Reload Window`. El ícono **Roadmap** aparecerá en tu barra de actividades (junto a *Explorer* y *Extensions*, respetando `"workbench.sideBar.location"`).

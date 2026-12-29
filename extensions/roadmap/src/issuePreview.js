@@ -933,7 +933,7 @@ class IssuePreviewManager {
         this.currentNumber = issueNumber;
         if (!this.panel) {
             this.panel = vscode.window.createWebviewPanel(
-                'githubRoadmapTree.preview',
+                'roadmap.preview',
                 `Issue #${issueNumber}`,
                 vscode.ViewColumn.Active,
                 { enableScripts: true, retainContextWhenHidden: true }

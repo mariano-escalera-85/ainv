@@ -16,7 +16,7 @@ function getWorkspaceCwd() {
 }
 
 function getConfig() {
-    const cfg = vscode.workspace.getConfiguration('githubRoadmapTree');
+    const cfg = vscode.workspace.getConfiguration('roadmap');
     return {
         repository: (cfg.get('repository') || '').trim(),
         showChecklists: cfg.get('showChecklists', true),
@@ -59,25 +59,25 @@ function activate(context) {
         repo: null,
         loading: false,
         error: null,
-        showClosed: context.workspaceState.get('githubRoadmapTree.showClosed', vscode.workspace.getConfiguration('githubRoadmapTree').get('showClosed', false)),
-        searchText: context.workspaceState.get('githubRoadmapTree.searchText', ''),
+        showClosed: context.workspaceState.get('roadmap.showClosed', vscode.workspace.getConfiguration('roadmap').get('showClosed', false)),
+        searchText: context.workspaceState.get('roadmap.searchText', ''),
         showChecklists: getConfig().showChecklists,
     };
 
     const frontierProvider = new FrontierTreeProvider(() => state);
     const roadmapProvider = new RoadmapTreeProvider(() => state);
 
-    const frontierView = vscode.window.createTreeView('githubRoadmapTree.frontier', {
+    const frontierView = vscode.window.createTreeView('roadmap.frontier', {
         treeDataProvider: frontierProvider,
         showCollapseAll: true,
     });
-    const roadmapView = vscode.window.createTreeView('githubRoadmapTree.roadmap', {
+    const roadmapView = vscode.window.createTreeView('roadmap.roadmap', {
         treeDataProvider: roadmapProvider,
         showCollapseAll: true,
     });
 
     const updateContextKeys = () => {
-        vscode.commands.executeCommand('setContext', 'githubRoadmapTree.hasFilter', Boolean(state.searchText));
+        vscode.commands.executeCommand('setContext', 'roadmap.hasFilter', Boolean(state.searchText));
         if (state.model) {
             const s = state.model.summary;
             const repoName = state.repo ? state.repo.nameWithOwner : '';
@@ -140,7 +140,7 @@ function activate(context) {
                 frontierProvider.refresh();
                 roadmapProvider.refresh();
                 if (!silent) {
-                    vscode.window.showErrorMessage(`GitHub Roadmap Tree: ${state.error}`);
+                    vscode.window.showErrorMessage(`Roadmap: ${state.error}`);
                 }
             } finally {
                 state.loading = false;
@@ -151,7 +151,7 @@ function activate(context) {
             await task();
         } else {
             await vscode.window.withProgress(
-                { location: vscode.ProgressLocation.Notification, title: 'Sincronizando GitHub Roadmap...' },
+                { location: vscode.ProgressLocation.Notification, title: 'Sincronizando Roadmap...' },
                 task
             );
         }
@@ -165,7 +165,7 @@ function activate(context) {
             );
             await refresh({ silent: true });
         } catch (err) {
-            vscode.window.showErrorMessage(`GitHub Roadmap Tree: ${err.message || err}`);
+            vscode.window.showErrorMessage(`Roadmap: ${err.message || err}`);
         }
     };
 
@@ -334,13 +334,13 @@ function activate(context) {
         frontierView,
         roadmapView,
         previewManager,
-        vscode.commands.registerCommand('githubRoadmapTree.refresh', () => refresh()),
-        vscode.commands.registerCommand('githubRoadmapTree.toggleClosed', async () => {
+        vscode.commands.registerCommand('roadmap.refresh', () => refresh()),
+        vscode.commands.registerCommand('roadmap.toggleClosed', async () => {
             state.showClosed = !state.showClosed;
-            await context.workspaceState.update('githubRoadmapTree.showClosed', state.showClosed);
+            await context.workspaceState.update('roadmap.showClosed', state.showClosed);
             rebuildModel();
         }),
-        vscode.commands.registerCommand('githubRoadmapTree.filterByText', async () => {
+        vscode.commands.registerCommand('roadmap.filterByText', async () => {
             const val = await vscode.window.showInputBox({
                 prompt: 'Filtrar issues por #número, título, milestone o etiqueta',
                 value: state.searchText,
@@ -348,22 +348,22 @@ function activate(context) {
             });
             if (val === undefined) return;
             state.searchText = val.trim();
-            await context.workspaceState.update('githubRoadmapTree.searchText', state.searchText);
+            await context.workspaceState.update('roadmap.searchText', state.searchText);
             rebuildModel();
         }),
-        vscode.commands.registerCommand('githubRoadmapTree.clearFilter', async () => {
+        vscode.commands.registerCommand('roadmap.clearFilter', async () => {
             state.searchText = '';
-            await context.workspaceState.update('githubRoadmapTree.searchText', '');
+            await context.workspaceState.update('roadmap.searchText', '');
             rebuildModel();
         }),
-        vscode.commands.registerCommand('githubRoadmapTree.switchRepository', async () => {
+        vscode.commands.registerCommand('roadmap.switchRepository', async () => {
             const val = await vscode.window.showInputBox({
                 prompt: 'Repositorio GitHub (owner/repo). Vacío = autodetectar del workspace.',
                 value: getConfig().repository || (state.repo ? state.repo.nameWithOwner : ''),
                 placeHolder: 'owner/repo',
             });
             if (val === undefined) return;
-            await vscode.workspace.getConfiguration('githubRoadmapTree').update(
+            await vscode.workspace.getConfiguration('roadmap').update(
                 'repository',
                 val.trim(),
                 vscode.ConfigurationTarget.Workspace
@@ -371,38 +371,38 @@ function activate(context) {
             state.repo = null;
             await refresh();
         }),
-        vscode.commands.registerCommand('githubRoadmapTree.openPreview', async (arg) => {
+        vscode.commands.registerCommand('roadmap.openPreview', async (arg) => {
             const issue = resolveIssueFromArg(arg, state);
             if (!issue) return;
             await previewManager.show(issue.number);
         }),
-        vscode.commands.registerCommand('githubRoadmapTree.openInBrowser', async (arg) => {
+        vscode.commands.registerCommand('roadmap.openInBrowser', async (arg) => {
             const issue = resolveIssueFromArg(arg, state);
             if (issue && issue.url) {
                 await vscode.env.openExternal(vscode.Uri.parse(issue.url));
             }
         }),
-        vscode.commands.registerCommand('githubRoadmapTree.copyImplementCmd', (arg) =>
+        vscode.commands.registerCommand('roadmap.copyImplementCmd', (arg) =>
             copyCommand(arg, 'implementCommandTemplate', 'implementar')
         ),
-        vscode.commands.registerCommand('githubRoadmapTree.copyGrillCmd', (arg) =>
+        vscode.commands.registerCommand('roadmap.copyGrillCmd', (arg) =>
             copyCommand(arg, 'grillCommandTemplate', 'grilling')
         ),
-        vscode.commands.registerCommand('githubRoadmapTree.copyTriageCmd', (arg) =>
+        vscode.commands.registerCommand('roadmap.copyTriageCmd', (arg) =>
             copyCommand(arg, 'triageCommandTemplate', 'triage')
         ),
-        vscode.commands.registerCommand('githubRoadmapTree.copyIssueRef', async (arg) => {
+        vscode.commands.registerCommand('roadmap.copyIssueRef', async (arg) => {
             const issue = resolveIssueFromArg(arg, state);
             if (!issue) return;
             const text = `#${issue.number} ${issue.title}`;
             await vscode.env.clipboard.writeText(text);
             vscode.window.showInformationMessage(`Copiado: ${text}`);
         }),
-        vscode.commands.registerCommand('githubRoadmapTree.toggleInProgress', toggleInProgress),
-        vscode.commands.registerCommand('githubRoadmapTree.commentIssue', commentOnIssue),
-        vscode.commands.registerCommand('githubRoadmapTree.closeIssue', closeTargetIssue),
-        vscode.commands.registerCommand('githubRoadmapTree.reopenIssue', reopenTargetIssue),
-        vscode.commands.registerCommand('githubRoadmapTree.toggleChecklistItem', async (element) => {
+        vscode.commands.registerCommand('roadmap.toggleInProgress', toggleInProgress),
+        vscode.commands.registerCommand('roadmap.commentIssue', commentOnIssue),
+        vscode.commands.registerCommand('roadmap.closeIssue', closeTargetIssue),
+        vscode.commands.registerCommand('roadmap.reopenIssue', reopenTargetIssue),
+        vscode.commands.registerCommand('roadmap.toggleChecklistItem', async (element) => {
             if (!element || !element.issue || !element.item) return;
             await toggleChecklist({
                 issue: element.issue,
@@ -473,7 +473,7 @@ function activate(context) {
             setupGitWatchers();
         }),
         vscode.workspace.onDidChangeConfiguration((e) => {
-            if (e.affectsConfiguration('githubRoadmapTree')) {
+            if (e.affectsConfiguration('roadmap')) {
                 rebuildModel();
                 setupTimer();
                 setupGitWatchers();
