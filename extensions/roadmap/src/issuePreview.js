@@ -229,6 +229,7 @@ function buildPreviewHtml({ issue, meta, details, model }) {
         ? { done: meta.checklistDone, total: meta.checklistTotal }
         : null;
 
+    const isReviewNotes = Boolean(meta && meta.category === 'review-notes');
     const categoryBadge = meta
         ? `<span class="roadmap-pill cat-${escapeHtml(meta.category)}">${escapeHtml(statusLabelForCategory(meta.category))}</span>`
         : '';
@@ -790,7 +791,7 @@ function buildPreviewHtml({ issue, meta, details, model }) {
         <div class="gh-title-row">
             <h1 class="gh-title">${escapeHtml(issue.title)}<span class="gh-title-num">#${issue.number}</span></h1>
             <div class="gh-header-actions">
-                ${meta && meta.category === 'review-notes'
+                ${isReviewNotes
                     ? '<button type="button" class="gh-btn primary" data-action="copyNotesToTickets">Copiar /notas-a-tickets</button>'
                     : `<button type="button" class="gh-btn primary" data-action="copyImplement">Copiar /implement #${issue.number}</button>`}
                 <button type="button" class="gh-btn" data-action="openBrowser">${ICONS.external}<span>GitHub</span></button>
@@ -850,7 +851,7 @@ function buildPreviewHtml({ issue, meta, details, model }) {
             <div class="sb-section">
                 <div class="sb-heading">Acciones del Agente</div>
                 <div class="agent-actions">
-                    ${meta && meta.category === 'review-notes'
+                    ${isReviewNotes
                         ? '<button type="button" class="gh-btn full" data-action="copyNotesToTickets">Copiar /notas-a-tickets</button>'
                         : `<button type="button" class="gh-btn full" data-action="copyImplement">Copiar /implement #${issue.number}</button>
                     <button type="button" class="gh-btn full" data-action="copyGrill">Copiar /grill-with-docs #${issue.number}</button>
@@ -935,8 +936,8 @@ class IssuePreviewManager {
             this.hasDraft = false;
         }
         this.currentNumber = issueNumber;
+        const vscode = require('vscode');
         if (!this.panel) {
-            const vscode = require('vscode');
             this.panel = vscode.window.createWebviewPanel(
                 'roadmap.preview',
                 `Issue #${issueNumber}`,
@@ -952,7 +953,6 @@ class IssuePreviewManager {
                 await this.handlers.onMessage(msg, this.currentNumber);
             });
         } else {
-            const vscode = require('vscode');
             this.panel.reveal(vscode.ViewColumn.Active);
         }
 

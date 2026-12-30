@@ -210,6 +210,21 @@ test('classifyIssue y buildRoadmapModel separan Bandejas de Notas (nota-revision
     assert.equal(milestoneIssueNumbers.includes(1), false);
     assert.equal(milestoneIssueNumbers.includes(99), false);
 
+    const childTray = {
+        ...openTray,
+        number: 100,
+        parentNumber: 4,
+    };
+    const nestedModel = buildRoadmapModel(
+        {
+            repository: { nameWithOwner: 'acme/demo' },
+            milestones: [{ number: 1, title: '01 · Núcleo', state: 'OPEN' }],
+            issues: [ticket, childTray],
+        },
+        { showClosed: true, searchText: '' }
+    );
+    assert.deepEqual(nestedModel.milestoneNodes[0].children[0].children, []);
+
     const custom = classifyIssue(
         { ...ticket, labels: [{ name: 'custom-notes' }] },
         [],

@@ -93,6 +93,7 @@ function classifyIssue(issue, childIssues = [], rawConfig = {}) {
         labels,
         isReadyForAgent,
         isInProgress: hasInProgress,
+        isReviewNotes: hasReviewNotes,
         openBlockers,
         openBlocking,
         checklist,
@@ -149,6 +150,7 @@ function buildIssueNode(issue, childrenMap, metaMap, options, visited = new Set(
     const childNodes = [];
 
     for (const child of rawChildren) {
+        if (metaMap.get(child.number).isReviewNotes) continue;
         const node = buildIssueNode(child, childrenMap, metaMap, options, nextVisited);
         if (node) {
             childNodes.push(node);
@@ -278,7 +280,7 @@ function buildRoadmapModel(data, rawOptions = {}) {
 
     for (const issue of issues) {
         const meta = metaMap.get(issue.number);
-        if (options.reviewNotesLabel && meta.labels.includes(options.reviewNotesLabel)) {
+        if (meta.isReviewNotes) {
             continue;
         }
         const msKey = issue.milestone ? issue.milestone.number : noMilestoneKey;

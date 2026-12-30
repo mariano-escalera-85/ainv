@@ -83,7 +83,7 @@ function activate(context) {
         if (state.model) {
             const s = state.model.summary;
             const repoName = state.repo ? state.repo.nameWithOwner : '';
-            const notesSuffix = s.reviewNotesCount > 0 ? ` · ${s.reviewNotesCount} notas` : '';
+            const notesSuffix = s.reviewNotesPendingCount > 0 ? ` · ${s.reviewNotesPendingCount} notas` : '';
             frontierView.description = `${repoName} · ${s.frontierCount} listos · ${s.humanGatesCount} puertas${notesSuffix}`;
             roadmapView.description = state.searchText
                 ? `Filtro: "${state.searchText}"`
