@@ -5,6 +5,12 @@ const path = require('node:path');
 const { DEFAULT_CONFIG } = require('./treeModel');
 
 const STRING_KEYS = ['repository', 'inProgressLabel', 'blockedLabel', 'readyForAgentLabel', 'reviewNotesLabel'];
+const NON_EMPTY_STRING_KEYS = [
+    'implementCommandTemplate',
+    'grillCommandTemplate',
+    'triageCommandTemplate',
+    'notesToTicketsCommandTemplate',
+];
 const BOOLEAN_KEYS = ['showClosed', 'showChecklists'];
 const STRING_ARRAY_KEYS = ['humanGateLabels', 'triageLabels'];
 
@@ -130,6 +136,13 @@ function extractRoadmapConfig(settingsObj) {
     for (const key of STRING_KEYS) {
         const val = settingsObj[`roadmap.${key}`];
         if (typeof val === 'string') {
+            overrides[key] = val.trim();
+        }
+    }
+
+    for (const key of NON_EMPTY_STRING_KEYS) {
+        const val = settingsObj[`roadmap.${key}`];
+        if (typeof val === 'string' && val.trim().length > 0) {
             overrides[key] = val.trim();
         }
     }

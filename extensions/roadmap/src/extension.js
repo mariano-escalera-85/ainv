@@ -2,7 +2,7 @@
 
 const vscode = require('vscode');
 const gh = require('./githubClient');
-const { buildRoadmapModel, DEFAULT_CONFIG } = require('./loadRoadmapCore');
+const { buildRoadmapModel, DEFAULT_CONFIG, applyCommandTemplate } = require('./loadRoadmapCore');
 const { FrontierTreeProvider, RoadmapTreeProvider } = require('./treeProviders');
 const { IssuePreviewManager } = require('./issuePreview');
 const { createRefreshScheduler } = require('./refreshScheduler');
@@ -24,10 +24,10 @@ function getConfig() {
         refreshOnWindowFocus: cfg.get('refreshOnWindowFocus', true),
         refreshOnGitChange: cfg.get('refreshOnGitChange', true),
         refreshCooldownSeconds: Number(cfg.get('refreshCooldownSeconds', 30)),
-        implementCommandTemplate: cfg.get('implementCommandTemplate', '/implement #{number}'),
-        grillCommandTemplate: cfg.get('grillCommandTemplate', '/grill-with-docs #{number}'),
-        triageCommandTemplate: cfg.get('triageCommandTemplate', '/triage #{number}'),
-        notesToTicketsCommandTemplate: cfg.get('notesToTicketsCommandTemplate', '/notas-a-tickets'),
+        implementCommandTemplate: cfg.get('implementCommandTemplate', DEFAULT_CONFIG.implementCommandTemplate),
+        grillCommandTemplate: cfg.get('grillCommandTemplate', DEFAULT_CONFIG.grillCommandTemplate),
+        triageCommandTemplate: cfg.get('triageCommandTemplate', DEFAULT_CONFIG.triageCommandTemplate),
+        notesToTicketsCommandTemplate: cfg.get('notesToTicketsCommandTemplate', DEFAULT_CONFIG.notesToTicketsCommandTemplate),
         humanGateLabels: cfg.get('humanGateLabels', DEFAULT_CONFIG.humanGateLabels),
         inProgressLabel: cfg.get('inProgressLabel', DEFAULT_CONFIG.inProgressLabel),
         blockedLabel: cfg.get('blockedLabel', DEFAULT_CONFIG.blockedLabel),
@@ -35,13 +35,6 @@ function getConfig() {
         readyForAgentLabel: cfg.get('readyForAgentLabel', DEFAULT_CONFIG.readyForAgentLabel),
         reviewNotesLabel: cfg.get('reviewNotesLabel', DEFAULT_CONFIG.reviewNotesLabel),
     };
-}
-
-function applyTemplate(template, issue) {
-    return String(template || '/implement #{number}')
-        .replaceAll('{number}', String(issue.number))
-        .replaceAll('{title}', String(issue.title || ''))
-        .replaceAll('{url}', String(issue.url || ''));
 }
 
 function resolveIssueFromArg(arg, state) {
@@ -176,7 +169,7 @@ function activate(context) {
         const issue = resolveIssueFromArg(arg, state);
         if (!issue) return;
         const cfg = getConfig();
-        const text = applyTemplate(cfg[templateKey], issue);
+        const text = applyCommandTemplate(cfg[templateKey], issue, DEFAULT_CONFIG[templateKey]);
         await vscode.env.clipboard.writeText(text);
         vscode.window.showInformationMessage(`Copiado: ${text} (${label})`);
     };

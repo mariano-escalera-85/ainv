@@ -24,6 +24,10 @@ test('loadProjectRoadmapConfig devuelve copia fresca de defaults si falta .vscod
         assert.equal(cfg.showClosed, false);
         assert.equal(cfg.showChecklists, true);
         assert.equal(cfg.reviewNotesLabel, 'nota-revision');
+        assert.equal(cfg.implementCommandTemplate, '/implement #{number}');
+        assert.equal(cfg.grillCommandTemplate, '/grill-with-docs #{number}');
+        assert.equal(cfg.triageCommandTemplate, '/triage #{number}');
+        assert.equal(cfg.notesToTicketsCommandTemplate, '/notas-a-tickets');
 
         cfg.humanGateLabels.push('mutated');
         assert.deepEqual(DEFAULT_CONFIG.humanGateLabels, ['ready-for-human']);
@@ -53,6 +57,10 @@ test('loadProjectRoadmapConfig lee JSONC con comentarios, URLs con // y comas fi
                 '  "roadmap.triageLabels": ["needs-triage",],',
                 '  "roadmap.readyForAgentLabel": "agent-ok",',
                 '  "roadmap.reviewNotesLabel": "notas-custom",',
+                '  "roadmap.implementCommandTemplate": "  /implement-spec #{number}  ",',
+                '  "roadmap.grillCommandTemplate": "/grilling #{number}",',
+                '  "roadmap.triageCommandTemplate": "/triage #{number} --fast",',
+                '  "roadmap.notesToTicketsCommandTemplate": "/procesar-notas",',
                 '  "roadmap.showClosed": true,',
                 '  "roadmap.showChecklists": false,',
                 '}',
@@ -67,6 +75,10 @@ test('loadProjectRoadmapConfig lee JSONC con comentarios, URLs con // y comas fi
         assert.deepEqual(cfg.triageLabels, ['needs-triage']);
         assert.equal(cfg.readyForAgentLabel, 'agent-ok');
         assert.equal(cfg.reviewNotesLabel, 'notas-custom');
+        assert.equal(cfg.implementCommandTemplate, '/implement-spec #{number}');
+        assert.equal(cfg.grillCommandTemplate, '/grilling #{number}');
+        assert.equal(cfg.triageCommandTemplate, '/triage #{number} --fast');
+        assert.equal(cfg.notesToTicketsCommandTemplate, '/procesar-notas');
         assert.equal(cfg.showClosed, true);
         assert.equal(cfg.showChecklists, false);
     });
@@ -96,6 +108,10 @@ test('loadProjectRoadmapConfig ignora claves roadmap.* con tipos inválidos', ()
                 'roadmap.showClosed': 'true',
                 'roadmap.showChecklists': 1,
                 'roadmap.repository': 42,
+                'roadmap.implementCommandTemplate': '   ',
+                'roadmap.grillCommandTemplate': '',
+                'roadmap.triageCommandTemplate': 99,
+                'roadmap.notesToTicketsCommandTemplate': null,
             })
         );
 
@@ -106,5 +122,9 @@ test('loadProjectRoadmapConfig ignora claves roadmap.* con tipos inválidos', ()
         assert.equal(cfg.showChecklists, true);
         assert.equal(cfg.reviewNotesLabel, 'nota-revision');
         assert.equal(cfg.repository, '');
+        assert.equal(cfg.implementCommandTemplate, '/implement #{number}');
+        assert.equal(cfg.grillCommandTemplate, '/grill-with-docs #{number}');
+        assert.equal(cfg.triageCommandTemplate, '/triage #{number}');
+        assert.equal(cfg.notesToTicketsCommandTemplate, '/notas-a-tickets');
     });
 });

@@ -42,6 +42,14 @@ test('install-antigravity empaqueta vendor/roadmap-core y carga autónomamente',
             issues: [],
         });
         assert.equal(model.frontierGroups[2].label, 'Puertas Humanas');
+
+        const ghClient = require(path.join(installedDir, 'src', 'githubClient.js'));
+        assert.deepEqual(ghClient.parseRepoSlug('acme/demo'), {
+            owner: 'acme',
+            repo: 'demo',
+            nameWithOwner: 'acme/demo',
+            url: 'https://github.com/acme/demo',
+        });
     } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
@@ -62,6 +70,9 @@ test('package-vsix incluye vendor/roadmap-core completo dentro del archivo .vsix
         'extension/vendor/roadmap-core/src/index.js',
         'extension/vendor/roadmap-core/src/treeModel.js',
         'extension/vendor/roadmap-core/src/settings.js',
+        'extension/vendor/roadmap-core/src/githubReadClient.js',
+        'extension/vendor/roadmap-core/src/markdownFormatter.js',
+        'extension/vendor/roadmap-core/src/cli.js',
     ]) {
         assert.equal(entries.includes(required), true, `Falta ${required} en ${vsixPath}`);
     }
