@@ -1,0 +1,45 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+const EXT_ROOT = path.resolve(__dirname, '..');
+const INSTALL_SCRIPT = path.join(EXT_ROOT, 'scripts', 'install-antigravity.cjs');
+
+test('install-antigravity empaqueta vendor/roadmap-core y carga autónomamente', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'roadmap-pkg-test-'));
+    try {
+        execFileSync(process.execPath, [INSTALL_SCRIPT, `--dir=${tmpDir}`], {
+            stdio: 'pipe',
+        });
+
+        const installedDir = path.join(tmpDir, 'mariano-escalera.roadmap-0.1.0');
+        const vendoredIndex = path.join(installedDir, 'vendor', 'roadmap-core', 'src', 'index.js');
+        assert.equal(fs.existsSync(vendoredIndex), true, `Falta ${vendoredIndex}`);
+
+        const loaderPath = path.join(installedDir, 'src', 'loadRoadmapCore.js');
+        assert.equal(fs.existsSync(loaderPath), true, `Falta ${loaderPath}`);
+
+        const loader = require(loaderPath);
+        const resolved = loader.resolveRoadmapCorePath();
+        assert.equal(
+            path.resolve(resolved),
+            path.join(installedDir, 'vendor', 'roadmap-core'),
+            `Se esperaba resolución dentro del paquete instalado, obtuvo: ${resolved}`
+        );
+
+        assert.deepEqual(loader.DEFAULT_CONFIG.humanGateLabels, ['ready-for-human']);
+        const model = loader.buildRoadmapModel({
+            repository: { nameWithOwner: 'acme/demo' },
+            milestones: [],
+            issues: [],
+        });
+        assert.equal(model.frontierGroups[2].label, 'Puertas Humanas');
+    } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+});

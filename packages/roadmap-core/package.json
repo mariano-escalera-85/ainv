@@ -1,0 +1,10 @@
+{
+  "name": "@ainv/roadmap-core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lógica pura compartida entre la extensión roadmap y el CLI/skill /roadmap (cero dependencias).",
+  "main": "./src/index.js",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

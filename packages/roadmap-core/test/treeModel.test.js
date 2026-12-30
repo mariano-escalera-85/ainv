@@ -1,0 +1,144 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { DEFAULT_CONFIG, parseChecklist, classifyIssue, buildRoadmapModel } = require('../src');
+
+test('DEFAULT_CONFIG usa únicamente ready-for-human como etiqueta de Puerta Humana', () => {
+    assert.deepEqual(DEFAULT_CONFIG.humanGateLabels, ['ready-for-human']);
+});
+
+test('parseChecklist extrae items ignorando bloques de código', () => {
+    const body = [
+        '## Checklist',
+        '- [ ] T1 Descubrimiento',
+        '- [x] T2 Modelo delgado',
+        '```markdown',
+        '- [ ] esto no es checklist real',
+        '```',
+        '  * [X] T3 Estrategia',
+    ].join('\n');
+
+    const items = parseChecklist(body);
+    assert.equal(items.length, 3);
+    assert.deepEqual(
+        items.map((i) => ({ text: i.text, checked: i.checked, lineIndex: i.lineIndex })),
+        [
+            { text: 'T1 Descubrimiento', checked: false, lineIndex: 1 },
+            { text: 'T2 Modelo delgado', checked: true, lineIndex: 2 },
+            { text: 'T3 Estrategia', checked: true, lineIndex: 6 },
+        ]
+    );
+});
+
+test('classifyIssue distingue frontera, bloqueado, puerta humana, progreso, triage, contenedor y cerrados', () => {
+    const closedDone = { number: 1, state: 'CLOSED', stateReason: 'COMPLETED', labels: [] };
+    const closedAbs = { number: 2, state: 'CLOSED', stateReason: 'NOT_PLANNED', labels: [] };
+    const customOnlyGate = {
+        number: 45,
+        state: 'OPEN',
+        labels: [{ name: 'type:accounting-gate' }],
+    };
+    const gate = {
+        number: 46,
+        state: 'OPEN',
+        labels: [{ name: 'ready-for-human' }],
+        blocking: [{ number: 130, state: 'OPEN', title: 'Ticket bloqueado' }],
+    };
+    const inProgress = {
+        number: 47,
+        state: 'OPEN',
+        labels: [{ name: 'in-progress' }],
+    };
+    const triage = {
+        number: 48,
+        state: 'OPEN',
+        labels: [{ name: 'needs-triage' }],
+    };
+    const blocked = {
+        number: 130,
+        state: 'OPEN',
+        labels: [{ name: 'ready-for-agent' }],
+        blockedBy: [{ number: 46, state: 'OPEN', title: 'Puerta' }],
+    };
+    const frontier = {
+        number: 132,
+        state: 'OPEN',
+        labels: [{ name: 'ready-for-agent' }],
+        blockedBy: [{ number: 124, state: 'CLOSED', title: 'Listo' }],
+    };
+    const container = { number: 61, state: 'OPEN', labels: [{ name: 'spec' }] };
+
+    assert.equal(classifyIssue(closedDone).category, 'closed');
+    assert.equal(classifyIssue(closedAbs).category, 'closed-not-planned');
+    assert.equal(classifyIssue(customOnlyGate).category, 'frontier');
+    assert.equal(
+        classifyIssue(customOnlyGate, [], { humanGateLabels: ['ready-for-human', 'type:accounting-gate'] }).category,
+        'human-gate'
+    );
+    assert.equal(classifyIssue(gate).category, 'human-gate');
+    assert.equal(classifyIssue(inProgress).category, 'in-progress');
+    assert.equal(classifyIssue(triage).category, 'needs-triage');
+    assert.equal(classifyIssue(blocked).category, 'blocked');
+    assert.equal(classifyIssue(frontier).category, 'frontier');
+    assert.equal(classifyIssue(container, [frontier]).category, 'container');
+});
+
+test('buildRoadmapModel arma árbol multi-nivel sin ciclos, preserva ancestros y etiqueta Puertas Humanas', () => {
+    const data = {
+        repository: { nameWithOwner: 'acme/demo' },
+        milestones: [
+            { number: 1, title: '01 · Núcleo', state: 'OPEN' },
+            { number: 2, title: '02 · Interfaz', state: 'OPEN' },
+        ],
+        issues: [
+            {
+                number: 10, title: '[Spec] Núcleo', state: 'OPEN', milestone: { number: 1, title: '01 · Núcleo' },
+                labels: [{ name: 'spec' }], parentNumber: null, blockedBy: [], blocking: [], body: '',
+            },
+            {
+                number: 11, title: 'Base', state: 'CLOSED', stateReason: 'COMPLETED',
+                milestone: { number: 1, title: '01 · Núcleo' },
+                labels: [], parentNumber: 10, blockedBy: [], blocking: [], body: '',
+            },
+            {
+                number: 12, title: 'Parser', state: 'OPEN',
+                milestone: { number: 1, title: '01 · Núcleo' },
+                labels: [{ name: 'ready-for-agent' }], parentNumber: 10,
+                blockedBy: [{ number: 11, state: 'CLOSED' }], blocking: [{ number: 13, state: 'OPEN' }],
+                body: '- [ ] T1 Leer\n- [ ] T2 Validar',
+            },
+            {
+                number: 13, title: 'CLI', state: 'OPEN',
+                milestone: { number: 1, title: '01 · Núcleo' },
+                labels: [{ name: 'ready-for-agent' }], parentNumber: 10,
+                blockedBy: [{ number: 12, state: 'OPEN' }], blocking: [], body: '',
+            },
+            {
+                number: 20, title: 'Decisión de UX', state: 'OPEN',
+                milestone: { number: 2, title: '02 · Interfaz' },
+                labels: [{ name: 'ready-for-human' }],
+                parentNumber: null, blockedBy: [], blocking: [{ number: 13, state: 'OPEN' }], body: '',
+            },
+        ],
+    };
+
+    const model = buildRoadmapModel(data, { showClosed: false, searchText: '' });
+    assert.equal(model.summary.frontierCount, 1);
+    assert.equal(model.frontierGroups[0].items[0].issue.number, 12);
+    assert.equal(model.summary.humanGatesCount, 1);
+    assert.equal(model.frontierGroups[2].label, 'Puertas Humanas');
+    assert.equal(model.frontierGroups[2].items[0].issue.number, 20);
+
+    const ms1 = model.milestoneNodes.find((m) => m.milestone.number === 1);
+    assert.equal(ms1.closedCount, 1);
+    assert.equal(ms1.totalCount, 4);
+    assert.equal(ms1.percent, 25);
+    assert.equal(ms1.children[0].issue.number, 10);
+    assert.equal(ms1.children[0].children.length, 2);
+
+    const filtered = buildRoadmapModel(data, { showClosed: false, searchText: 'Parser' });
+    assert.equal(filtered.milestoneNodes.length, 1);
+    assert.equal(filtered.milestoneNodes[0].children[0].issue.number, 10);
+    assert.equal(filtered.milestoneNodes[0].children[0].children[0].issue.number, 12);
+});

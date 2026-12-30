@@ -294,8 +294,7 @@
             "type": "string"
           },
           "default": [
-            "ready-for-human",
-            "type:accounting-gate"
+            "ready-for-human"
           ],
           "description": "Etiquetas que clasifican un issue abierto como puerta humana / decisión pendiente."
         },

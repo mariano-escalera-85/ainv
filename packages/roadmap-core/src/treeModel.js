@@ -1,7 +1,7 @@
 'use strict';
 
 const DEFAULT_CONFIG = {
-    humanGateLabels: ['ready-for-human', 'type:accounting-gate'],
+    humanGateLabels: ['ready-for-human'],
     inProgressLabel: 'in-progress',
     blockedLabel: 'blocked',
     triageLabels: ['needs-triage', 'needs-info'],
@@ -210,7 +210,6 @@ function buildRoadmapModel(data, rawOptions = {}) {
         metaMap.set(issue.number, classifyIssue(issue, childrenMap.get(issue.number) || [], options));
     }
 
-    // Construir grupos de Frontera y Acciones (solo issues abiertos)
     const frontier = [];
     const inProgress = [];
     const humanGates = [];
@@ -251,7 +250,6 @@ function buildRoadmapModel(data, rawOptions = {}) {
     inProgress.sort((a, b) => a.issue.number - b.issue.number);
     triage.sort((a, b) => a.issue.number - b.issue.number);
 
-    // Construir árbol jerárquico por Milestone
     const milestoneBuckets = new Map();
     for (const ms of rawMilestones) {
         milestoneBuckets.set(ms.number, {
@@ -351,7 +349,7 @@ function buildRoadmapModel(data, rawOptions = {}) {
         frontierGroups: [
             { kind: 'group', id: 'frontier', label: 'Frontera Activa — Listos hoy', items: frontier },
             { kind: 'group', id: 'in-progress', label: 'En Progreso', items: inProgress },
-            { kind: 'group', id: 'human-gate', label: 'Puertas Humanas / Contables', items: humanGates },
+            { kind: 'group', id: 'human-gate', label: 'Puertas Humanas', items: humanGates },
             { kind: 'group', id: 'needs-triage', label: 'Por Clasificar (Triage)', items: triage },
         ],
         milestoneNodes,

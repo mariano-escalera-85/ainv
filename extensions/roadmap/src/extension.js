@@ -2,7 +2,7 @@
 
 const vscode = require('vscode');
 const gh = require('./githubClient');
-const { buildRoadmapModel } = require('./treeModel');
+const { buildRoadmapModel, DEFAULT_CONFIG } = require('./loadRoadmapCore');
 const { FrontierTreeProvider, RoadmapTreeProvider } = require('./treeProviders');
 const { IssuePreviewManager } = require('./issuePreview');
 const { createRefreshScheduler } = require('./refreshScheduler');
@@ -27,11 +27,11 @@ function getConfig() {
         implementCommandTemplate: cfg.get('implementCommandTemplate', '/implement #{number}'),
         grillCommandTemplate: cfg.get('grillCommandTemplate', '/grill-with-docs #{number}'),
         triageCommandTemplate: cfg.get('triageCommandTemplate', '/triage #{number}'),
-        humanGateLabels: cfg.get('humanGateLabels', ['ready-for-human', 'type:accounting-gate']),
-        inProgressLabel: cfg.get('inProgressLabel', 'in-progress'),
-        blockedLabel: cfg.get('blockedLabel', 'blocked'),
-        triageLabels: cfg.get('triageLabels', ['needs-triage', 'needs-info']),
-        readyForAgentLabel: cfg.get('readyForAgentLabel', 'ready-for-agent'),
+        humanGateLabels: cfg.get('humanGateLabels', DEFAULT_CONFIG.humanGateLabels),
+        inProgressLabel: cfg.get('inProgressLabel', DEFAULT_CONFIG.inProgressLabel),
+        blockedLabel: cfg.get('blockedLabel', DEFAULT_CONFIG.blockedLabel),
+        triageLabels: cfg.get('triageLabels', DEFAULT_CONFIG.triageLabels),
+        readyForAgentLabel: cfg.get('readyForAgentLabel', DEFAULT_CONFIG.readyForAgentLabel),
     };
 }
 
@@ -344,7 +344,7 @@ function activate(context) {
             const val = await vscode.window.showInputBox({
                 prompt: 'Filtrar issues por #número, título, milestone o etiqueta',
                 value: state.searchText,
-                placeHolder: 'Ej: Ola C, #132, Aguinaldo, blocked',
+                placeHolder: 'Ej: 01, #3, blocked, ready-for-agent',
             });
             if (val === undefined) return;
             state.searchText = val.trim();

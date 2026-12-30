@@ -4,6 +4,7 @@
   "private": true,
   "description": "Ambiente de desarrollo agéntico: skills, extensiones de IDE y herramientas.",
   "workspaces": [
+    "packages/*",
     "extensions/*"
   ],
   "scripts": {

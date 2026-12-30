@@ -7,6 +7,7 @@ const os = require('node:os');
 const { pathToFileURL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '..');
+const CORE_ROOT = path.resolve(ROOT, '..', '..', 'packages', 'roadmap-core');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const extId = `${pkg.publisher}.${pkg.name}`;
 const folderName = `${extId}-${pkg.version}`;
@@ -45,10 +46,15 @@ function installIntoRoot(extRoot) {
         }
     }
 
-    // 2. Copiar archivos de la extensión
+    // 2. Copiar archivos de la extensión y núcleo compartido roadmap-core (sin bundler)
     fs.mkdirSync(targetDir, { recursive: true });
     for (const entry of ['package.json', 'README.md', 'LICENSE', 'src', 'media']) {
         fs.cpSync(path.join(ROOT, entry), path.join(targetDir, entry), { recursive: true });
+    }
+    const vendorCoreDir = path.join(targetDir, 'vendor', 'roadmap-core');
+    fs.mkdirSync(vendorCoreDir, { recursive: true });
+    for (const entry of ['package.json', 'src']) {
+        fs.cpSync(path.join(CORE_ROOT, entry), path.join(vendorCoreDir, entry), { recursive: true });
     }
 
     // 3. Registrar en extensions.json con respaldo previo

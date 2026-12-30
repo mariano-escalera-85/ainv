@@ -32,7 +32,7 @@ function statusLabelForCategory(category) {
         case 'in-progress':
             return 'En progreso';
         case 'human-gate':
-            return 'Puerta humana / contable';
+            return 'Puerta humana';
         case 'blocked':
             return 'Bloqueado';
         case 'needs-triage':

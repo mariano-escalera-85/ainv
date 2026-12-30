@@ -7,7 +7,7 @@ Extensión ligera (cero dependencias de runtime) para **Antigravity IDE / VS Cod
 - **Frontera y Acciones** (responde *¿qué sigue hoy?*):
   - **Frontera Activa** (`blocked_by == 0`, sin puerta humana ni triage)
   - **En Progreso** (`in-progress`)
-  - **Puertas Humanas / Contables** (`ready-for-human` / `type:accounting-gate`) mostrando qué issues desbloquean
+  - **Puertas Humanas** (`ready-for-human`, extensible por proyecto en `.vscode/settings.json`) mostrando qué issues desbloquean
   - **Por Clasificar** (`needs-triage` / `needs-info`)
 - **Roadmap Jerárquico** (`Milestone → Spec Padre → Sub-Specs → Tickets → Checklists`):
   - Conteo real de progreso (`completados/total · % · listos`).
