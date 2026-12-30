@@ -19,7 +19,7 @@ function getConfig() {
     const cfg = vscode.workspace.getConfiguration('roadmap');
     return {
         repository: (cfg.get('repository') || '').trim(),
-        showChecklists: cfg.get('showChecklists', true),
+        showChecklists: cfg.get('showChecklists', DEFAULT_CONFIG.showChecklists),
         autoRefreshMinutes: Number(cfg.get('autoRefreshMinutes', 5)),
         refreshOnWindowFocus: cfg.get('refreshOnWindowFocus', true),
         refreshOnGitChange: cfg.get('refreshOnGitChange', true),

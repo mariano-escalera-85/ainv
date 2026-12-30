@@ -9,6 +9,8 @@ const { execFileSync } = require('node:child_process');
 
 const EXT_ROOT = path.resolve(__dirname, '..');
 const INSTALL_SCRIPT = path.join(EXT_ROOT, 'scripts', 'install-antigravity.cjs');
+const extPkg = JSON.parse(fs.readFileSync(path.join(EXT_ROOT, 'package.json'), 'utf8'));
+const EXPECTED_FOLDER = `${extPkg.publisher}.${extPkg.name}-${extPkg.version}`;
 
 test('install-antigravity empaqueta vendor/roadmap-core y carga autónomamente', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'roadmap-pkg-test-'));
@@ -17,7 +19,7 @@ test('install-antigravity empaqueta vendor/roadmap-core y carga autónomamente',
             stdio: 'pipe',
         });
 
-        const installedDir = path.join(tmpDir, 'mariano-escalera.roadmap-0.1.0');
+        const installedDir = path.join(tmpDir, EXPECTED_FOLDER);
         const vendoredIndex = path.join(installedDir, 'vendor', 'roadmap-core', 'src', 'index.js');
         assert.equal(fs.existsSync(vendoredIndex), true, `Falta ${vendoredIndex}`);
 

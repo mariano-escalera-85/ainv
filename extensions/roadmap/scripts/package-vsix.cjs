@@ -5,9 +5,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
+const { copyRoadmapCore } = require('./copy-roadmap-core.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
-const CORE_ROOT = path.resolve(ROOT, '..', '..', 'packages', 'roadmap-core');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const DIST = path.join(ROOT, 'dist');
 const VSIX_NAME = `${pkg.name}-${pkg.version}.vsix`;
@@ -64,11 +64,7 @@ try {
     for (const entry of ['package.json', 'README.md', 'LICENSE', 'src', 'media']) {
         fs.cpSync(path.join(ROOT, entry), path.join(extDir, entry), { recursive: true });
     }
-    const vendorCoreDir = path.join(extDir, 'vendor', 'roadmap-core');
-    fs.mkdirSync(vendorCoreDir, { recursive: true });
-    for (const entry of ['package.json', 'src']) {
-        fs.cpSync(path.join(CORE_ROOT, entry), path.join(vendorCoreDir, entry), { recursive: true });
-    }
+    copyRoadmapCore(extDir);
 
     if (fs.existsSync(VSIX_PATH)) {
         fs.rmSync(VSIX_PATH, { force: true });
