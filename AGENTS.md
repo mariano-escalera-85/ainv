@@ -31,7 +31,7 @@ ainv/
 
 ## Issue tracker y navegación
 
-- **Issue tracker**: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) *(GitHub Issues vía `gh`, `PRs as a request surface: no`)*.
+- **Issue tracker**: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) (`mariano-escalera-85/ainv` vía `gh`, `PRs as a request surface: no`).
 - **Triage labels**: [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
 - **Skills**: [skills/README.md](skills/README.md).
 - **Extensión Roadmap**: [extensions/roadmap/README.md](extensions/roadmap/README.md).

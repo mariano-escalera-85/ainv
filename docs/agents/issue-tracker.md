@@ -1,6 +1,6 @@
 # Issue Tracker: GitHub Issues
 
-Cuando `ainv` tenga un repositorio remoto en GitHub, sus specs, tickets, bugs y mejoras vivirán como **GitHub Issues** gestionados mediante el CLI oficial `gh`, usando la propia extensión `roadmap` y los skills `issue-grouping`, `to-spec`, `to-tickets`, `implement` y `ship`.
+Los specs, tickets, bugs y mejoras de **`ainv`** viven como **GitHub Issues** en el repositorio privado **`mariano-escalera-85/ainv`**, gestionados mediante el CLI oficial `gh`, usando la propia extensión `roadmap` y los skills `issue-grouping`, `to-spec`, `to-tickets`, `implement` y `ship`.
 
 ## Convenciones Operativas (`gh` CLI)
 
@@ -8,7 +8,7 @@ Cuando `ainv` tenga un repositorio remoto en GitHub, sus specs, tickets, bugs y 
   ```bash
   gh repo view --json nameWithOwner
   ```
-  Confirma que apunta al repo remoto de `ainv` antes de crear o editar issues.
+  Debe devolver `mariano-escalera-85/ainv`. Nunca crear issues en otros repositorios.
 - **Crear issue**:
   ```bash
   gh issue create --title "..." --body "$(cat <<'EOF'
