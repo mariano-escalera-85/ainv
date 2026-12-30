@@ -16,7 +16,7 @@ Colección de skills de `ainv` para agentes de ingeniería y productividad. Conv
 Desde la raíz de `ainv`, la fuente de verdad es [`ainv.skills.json`](../ainv.skills.json):
 
 ```bash
-npm run sync:skills         # Sincroniza ~/.gemini/config/skills.json y symlinks en ~/.agents/skills y ~/.claude/skills
+npm run sync:skills         # Sincroniza ~/.gemini/config/skills.json y symlinks en ~/.agents/skills
 npm run sync:skills:update  # Actualiza mattpocock-skills (git pull --ff-only) y vuelve a sincronizar
 ```
 

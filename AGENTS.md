@@ -33,11 +33,12 @@ ainv/
 
 - **Issue tracker**: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) (`mariano-escalera-85/ainv` vía `gh`, `PRs as a request surface: no`).
 - **Triage labels**: [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
+- **Dominio y ADRs**: [GLOSSARY.md](GLOSSARY.md) · [docs/adr/](docs/adr/).
 - **Skills**: [skills/README.md](skills/README.md).
 - **Extensión Roadmap**: [extensions/roadmap/README.md](extensions/roadmap/README.md).
 
 ## Checks ejecutables
 
 - `npm run check` — ejecuta `npm test` (todos los workspaces) + `node scripts/sync-skills.mjs --check`.
-- `npm run sync:skills` — sincroniza `mattpocock-skills`, `~/.gemini/config/skills.json` y symlinks en `~/.agents/skills` y `~/.claude/skills`.
+- `npm run sync:skills` — sincroniza `mattpocock-skills`, `~/.gemini/config/skills.json` y symlinks en `~/.agents/skills`.
 - `npm run install:extensions` — instala todas las extensiones en Antigravity IDE y limpia IDs legados.

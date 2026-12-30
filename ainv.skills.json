@@ -58,8 +58,7 @@
   "targets": {
     "antigravitySkillsJson": "~/.gemini/config/skills.json",
     "symlinkDirs": [
-      "~/.agents/skills",
-      "~/.claude/skills"
+      "~/.agents/skills"
     ]
   }
 }

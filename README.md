@@ -22,7 +22,7 @@ npm run setup
 ```
 
 Esto ejecuta en orden:
-1. `npm run sync:skills` — valida skills locales, verifica/actualiza `mattpocock-skills` (`~/.agents/mattpocock-skills`), sincroniza `~/.gemini/config/skills.json` y enlaza los skills locales en `~/.agents/skills/` y `~/.claude/skills/`.
+1. `npm run sync:skills` — valida skills locales, verifica/actualiza `mattpocock-skills` (`~/.agents/mattpocock-skills`), sincroniza `~/.gemini/config/skills.json` y enlaza los skills locales en `~/.agents/skills/`.
 2. `npm run install:extensions` — instala las extensiones de `extensions/*` en `~/.antigravity-ide/extensions` y `~/.antigravity/extensions` (limpiando IDs legados como `mariano-escalera.github-roadmap-tree`).
 3. `npm test` — corre las suites de pruebas de los workspaces.
 
