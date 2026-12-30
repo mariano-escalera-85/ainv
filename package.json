@@ -13,7 +13,8 @@
     "sync:skills:update": "node scripts/sync-skills.mjs --update",
     "install:extensions": "node scripts/install-extensions.mjs",
     "package:extensions": "npm --workspaces --if-present run package",
-    "test": "npm --workspaces --if-present run test",
+    "init:ainv": "node scripts/init-ainv.mjs",
+    "test": "npm --workspaces --if-present run test && node --test scripts/test/*.test.mjs",
     "check:repo": "npm test && node scripts/check-workspaces.mjs && node scripts/sync-skills.mjs --check --repo-only",
     "check": "npm run check:repo && node scripts/sync-skills.mjs --check"
   }

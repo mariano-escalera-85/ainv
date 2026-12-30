@@ -6,6 +6,7 @@ Colección de skills de `ainv` para agentes de ingeniería y productividad. Conv
 
 | Skill | Categoría | Invocación | Descripción |
 | :--- | :--- | :--- | :--- |
+| [`init-ainv`](engineering/init-ainv/SKILL.md) | `engineering` | `/init-ainv` | Equipa un **Proyecto** nuevo o legado con el flujo agéntico de `ainv` (pre-vuelo global, skills en `.agents/skills/`, etiquetas canónicas en GitHub y contratos `AGENTS.md` / `docs/agents/`). |
 | [`roadmap`](engineering/roadmap/SKILL.md) | `engineering` | `/roadmap [--show-closed] [--filter <texto>] [--repo <owner/repo>]` | Muestra el resumen de solo lectura del roadmap del **Proyecto** activo (**Frontera Activa**, En Progreso, **Puertas Humanas**, **Bandejas de Notas** y progreso por Milestone) optimizado para Antigravity iOS y CLI. |
 | [`ship`](engineering/ship/SKILL.md) | `engineering` | `/ship [#N ... \| --all \| --milestone "<M>"]` | Publica los commits locales de uno o varios tickets (con filtro opcional por Milestone), verifica checks y `code-review` si faltan, cierra los issues y muestra la siguiente frontera desbloqueada. |
 | [`issue-grouping`](engineering/issue-grouping/SKILL.md) | `engineering` | Automático / `/issue-grouping [#spec]` | Agrupa tickets en Milestones ordenados por dominio y dependencias durante `/to-tickets` o sobre un backlog existente. |
