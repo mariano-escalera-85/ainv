@@ -41,21 +41,21 @@ export const USAGE = [
   '',
 ].join('\n');
 
-const VALUE_FLAGS = [
-  { names: ['--cwd'], field: 'cwd' },
-  { names: ['--repo'], field: 'repo' },
-  { names: ['--skills-mode'], field: 'skillsMode' },
-];
+const VALUE_FLAGS = {
+  '--cwd': 'cwd',
+  '--repo': 'repo',
+  '--skills-mode': 'skillsMode',
+};
 
 function matchValueFlag(arg) {
-  for (const spec of VALUE_FLAGS) {
-    for (const name of spec.names) {
-      if (arg === name) {
-        return { spec, flagName: name, inlineValue: null };
-      }
-      if (arg.startsWith(`${name}=`)) {
-        return { spec, flagName: name, inlineValue: arg.slice(name.length + 1) };
-      }
+  if (Object.hasOwn(VALUE_FLAGS, arg)) {
+    return { field: VALUE_FLAGS[arg], flagName: arg, inlineValue: null };
+  }
+  const eqIdx = arg.indexOf('=');
+  if (eqIdx !== -1) {
+    const flagName = arg.slice(0, eqIdx);
+    if (Object.hasOwn(VALUE_FLAGS, flagName)) {
+      return { field: VALUE_FLAGS[flagName], flagName, inlineValue: arg.slice(eqIdx + 1) };
     }
   }
   return null;
@@ -109,7 +109,7 @@ export function parseArgs(argv = []) {
       if (!value.trim()) {
         throw new Error(`Falta valor para ${matched.flagName}`);
       }
-      parsed[matched.spec.field] = value.trim();
+      parsed[matched.field] = value.trim();
       continue;
     }
 
@@ -177,6 +177,31 @@ export function checkHostPreflight({ homeDir = os.homedir(), ainvRoot = DEFAULT_
       const parsed = JSON.parse(fs.readFileSync(skillsJsonPath, 'utf8'));
       if (!Array.isArray(parsed.entries) || parsed.entries.length === 0) {
         missing.push(`${manifest.targets.antigravitySkillsJson} sin entradas válidas`);
+      } else {
+        const entryPaths = new Set(
+          parsed.entries
+            .filter((e) => e && typeof e.path === 'string')
+            .map((e) => path.resolve(expandHome(e.path, homeDir)))
+        );
+        for (const dep of manifest.upstream || []) {
+          const installDir = expandHome(dep.installPath, homeDir);
+          for (const cat of dep.categories || []) {
+            const expectedCat = path.resolve(installDir, cat.subpath);
+            if (!entryPaths.has(expectedCat)) {
+              missing.push(`${manifest.targets.antigravitySkillsJson} no referencia ${dep.name}/${cat.subpath}`);
+            }
+          }
+        }
+        const activeLocalCats = (manifest.local.categories || [])
+          .map((cat) => path.resolve(ainvRoot, manifest.local.root, cat))
+          .filter((dir) => fs.existsSync(dir) && fs.readdirSync(dir, { withFileTypes: true }).some(
+            (e) => e.isDirectory() && fs.existsSync(path.join(dir, e.name, 'SKILL.md'))
+          ));
+        for (const localCat of activeLocalCats) {
+          if (!entryPaths.has(localCat)) {
+            missing.push(`${manifest.targets.antigravitySkillsJson} no referencia ${localCat}`);
+          }
+        }
       }
     } catch {
       missing.push(`${manifest.targets.antigravitySkillsJson} inválido`);
@@ -259,61 +284,41 @@ function provisionSkills({ projectDir, skills, skillsMode, dryRun, force }) {
 
   const destRoot = path.join(projectDir, '.agents', 'skills');
 
+  const strategy = skillsMode === 'copy'
+    ? {
+        matches: (existingStat, srcDir, destPath) =>
+          !existingStat.isSymbolicLink() && existingStat.isDirectory() && dirsEqual(srcDir, destPath),
+        write: (srcDir, destPath) => fs.cpSync(srcDir, destPath, { recursive: true }),
+      }
+    : {
+        matches: (existingStat, srcDir, destPath) =>
+          existingStat.isSymbolicLink()
+          && path.resolve(destRoot, fs.readlinkSync(destPath)) === path.resolve(srcDir),
+        write: (srcDir, destPath) => fs.symlinkSync(srcDir, destPath),
+      };
+
   for (const skill of skills) {
     const destPath = path.join(destRoot, skill.name);
     const relPath = `.agents/skills/${skill.name}`;
     const existingStat = fs.lstatSync(destPath, { throwIfNoEntry: false });
 
-    if (skillsMode === 'copy') {
-      if (!existingStat) {
-        if (!dryRun) {
-          fs.mkdirSync(destRoot, { recursive: true });
-          fs.cpSync(skill.dir, destPath, { recursive: true });
-        }
-        results.push({ status: 'create', path: relPath });
-        continue;
-      }
-      if (!existingStat.isSymbolicLink() && existingStat.isDirectory() && dirsEqual(skill.dir, destPath)) {
-        results.push({ status: 'unchanged', path: relPath });
-        continue;
-      }
-      if (force) {
-        if (!dryRun) {
-          fs.rmSync(destPath, { recursive: true, force: true });
-          fs.cpSync(skill.dir, destPath, { recursive: true });
-        }
-        results.push({ status: 'overwrite', path: relPath });
-        continue;
-      }
-      results.push({ status: 'preserve', path: relPath });
-      continue;
-    }
-
-    // skillsMode === 'symlink'
     if (!existingStat) {
       if (!dryRun) {
         fs.mkdirSync(destRoot, { recursive: true });
-        fs.symlinkSync(skill.dir, destPath);
+        strategy.write(skill.dir, destPath);
       }
       results.push({ status: 'create', path: relPath });
-      continue;
-    }
-    if (
-      existingStat.isSymbolicLink()
-      && path.resolve(destRoot, fs.readlinkSync(destPath)) === path.resolve(skill.dir)
-    ) {
+    } else if (strategy.matches(existingStat, skill.dir, destPath)) {
       results.push({ status: 'unchanged', path: relPath });
-      continue;
-    }
-    if (force) {
+    } else if (force) {
       if (!dryRun) {
         fs.rmSync(destPath, { recursive: true, force: true });
-        fs.symlinkSync(skill.dir, destPath);
+        strategy.write(skill.dir, destPath);
       }
       results.push({ status: 'overwrite', path: relPath });
-      continue;
+    } else {
+      results.push({ status: 'preserve', path: relPath });
     }
-    results.push({ status: 'preserve', path: relPath });
   }
 
   return results;
@@ -474,7 +479,7 @@ export async function runInitAinv(argv = [], deps = {}) {
       writeManagedFile({
         projectDir,
         relPath: 'docs/agents/issue-tracker.md',
-        content: renderIssueTrackerDoc({ repoSlug }),
+        content: renderIssueTrackerDoc({ repoSlug, skillsMode: parsed.skillsMode }),
         dryRun: parsed.dryRun,
         force: parsed.force,
       })
@@ -510,6 +515,7 @@ export async function runInitAinv(argv = [], deps = {}) {
       skillsMode: parsed.skillsMode,
       hasCodingStandards,
       checkCommands: stack.checkCommands,
+      skillNames: skills.map((s) => s.name),
     });
     const merged = mergeAgentsMd(existingAgents, managedBlock, {
       projectName,
@@ -521,10 +527,10 @@ export async function runInitAinv(argv = [], deps = {}) {
     fileResults.push({ status: merged.status, path: 'AGENTS.md' });
 
     let labelAction = 'skip';
-    if (!parsed.skipLabels && repoSlug) {
+    if (!parsed.skipLabels) {
       if (parsed.dryRun) {
         labelAction = 'dry-run';
-      } else {
+      } else if (repoSlug) {
         labelAction = 'apply';
         for (const label of CANONICAL_LABELS) {
           createLabel({

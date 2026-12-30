@@ -91,6 +91,19 @@ test('detectProjectStack detecta Node/TypeScript, Laravel/PHP y directorio vací
   });
 
   withTempDir((dir) => {
+    fs.writeFileSync(path.join(dir, 'pyproject.toml'), '[tool.pytest.ini_options]\ntestpaths = ["tests"]\n[tool.ruff]\nline-length = 100\n');
+    fs.writeFileSync(path.join(dir, 'Makefile'), 'lint:\n\techo lint\ntest:\n\techo test\n');
+
+    const detected = detectProjectStack(dir);
+    assert.ok(detected.stacks.includes('Python'));
+    assert.ok(detected.stacks.includes('Make'));
+    assert.ok(detected.checkCommands.includes('pytest'));
+    assert.ok(detected.checkCommands.includes('ruff check'));
+    assert.ok(detected.checkCommands.includes('make lint'));
+    assert.ok(detected.checkCommands.includes('make test'));
+  });
+
+  withTempDir((dir) => {
     const detected = detectProjectStack(dir);
     assert.deepEqual(detected.stacks, []);
     assert.deepEqual(detected.checkCommands, []);
@@ -101,7 +114,12 @@ test('renderizadores de documentos usan repoSlug y vocabulario canónico sin nom
   const tracker = renderIssueTrackerDoc({ repoSlug: 'acme/demo-app' });
   assert.match(tracker, /acme\/demo-app/);
   assert.match(tracker, /PRs as a request surface: no/);
-  assert.match(tracker, /nota-revision/);
+  assert.match(tracker, /\.agents\/skills\/registrar-nota\/PROTOCOL\.md/);
+
+  const trackerNone = renderIssueTrackerDoc({ repoSlug: 'acme/demo-app', skillsMode: 'none' });
+  assert.match(trackerNone, /~\/\.agents\/skills\/registrar-nota\/PROTOCOL\.md/);
+  assert.equal(trackerNone.includes('.agents/skills/registrar-nota/PROTOCOL.md'), true);
+  assert.equal(trackerNone.includes('siguiendo `.agents/skills/registrar-nota/PROTOCOL.md`'), false);
 
   const labelsDoc = renderTriageLabelsDoc();
   for (const label of CANONICAL_LABELS) {
@@ -140,6 +158,15 @@ test('mergeAgentsMd crea, fusiona, preserva, es idempotente y detecta marcadores
   });
   assert.equal(blockNoExtras.includes('CODING_STANDARDS.md'), false);
   assert.equal(blockNoExtras.includes('.agents/skills/'), false);
+
+  const blockCustomSkills = renderAgentsManagedBlock({
+    repoSlug: 'acme/demo',
+    skillsMode: 'copy',
+    skillNames: ['alpha', 'beta'],
+  });
+  assert.match(blockCustomSkills, /\/alpha/);
+  assert.match(blockCustomSkills, /\/beta/);
+  assert.equal(blockCustomSkills.includes('/ship'), false);
 
   // Proyecto nuevo
   const fresh = renderNewAgentsMd({

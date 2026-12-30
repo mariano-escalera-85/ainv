@@ -32,7 +32,7 @@ Inicializa un **Proyecto** nuevo o legado con el flujo de trabajo de `ainv`, pre
 
 ### 3. Aplicar bootstrap y adaptar `AGENTS.md`
 
-- Ejecuta `scripts/init-ainv.mjs` con las opciones aprobadas (sin `--dry-run`).
+- Ejecuta el mismo script resuelto en el Paso 1 (`node "$SKILL_DIR/../../../scripts/init-ainv.mjs"`) con las opciones aprobadas (sin `--dry-run`).
 - Refina `AGENTS.md` para reflejar con precisión el stack y los comandos reales de verificación del repositorio, preservando todo contenido previo en proyectos legados.
 - Si el usuario pidió overrides `roadmap.*`, agrégalos en `.vscode/settings.json` conservando el resto de la configuración existente.
 - Entrega un resumen conciso de los cambios aplicados y sugiere continuar con `/roadmap` o `/to-spec`.

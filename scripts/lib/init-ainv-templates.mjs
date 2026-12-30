@@ -23,7 +23,7 @@ export const CANONICAL_LABELS = [
   {
     name: 'ready-for-human',
     color: 'd93f0b',
-    description: 'Requiere decisión o acción manual humana (puerta humana)',
+    description: 'Requiere decisión o acción manual humana (Puerta Humana)',
   },
   {
     name: 'in-progress',
@@ -47,11 +47,27 @@ export const CANONICAL_LABELS = [
   },
 ];
 
+const TRIAGE_ROLES = new Map([
+  ['needs-triage', 'Needs triage'],
+  ['needs-info', 'Needs info'],
+  ['ready-for-agent', 'Ready for agent'],
+  ['ready-for-human', 'Ready for human'],
+  ['in-progress', 'In progress'],
+]);
+
 function safeReadJson(filePath) {
   try {
     return JSON.parse(fs.readFileSync(filePath, 'utf8'));
   } catch {
     return null;
+  }
+}
+
+function safeReadText(filePath) {
+  try {
+    return fs.readFileSync(filePath, 'utf8');
+  } catch {
+    return '';
   }
 }
 
@@ -109,8 +125,16 @@ export function detectProjectStack(projectDir) {
     }
   }
 
-  if (fs.existsSync(path.join(projectDir, 'pyproject.toml'))) {
+  const pyprojectPath = path.join(projectDir, 'pyproject.toml');
+  if (fs.existsSync(pyprojectPath)) {
     pushUnique(stacks, 'Python');
+    const content = safeReadText(pyprojectPath);
+    if (/\bpytest\b/.test(content)) {
+      pushUnique(checkCommands, 'pytest');
+    }
+    if (/\bruff\b/.test(content)) {
+      pushUnique(checkCommands, 'ruff check');
+    }
   }
 
   if (fs.existsSync(path.join(projectDir, 'go.mod'))) {
@@ -123,15 +147,26 @@ export function detectProjectStack(projectDir) {
     pushUnique(checkCommands, 'cargo test');
   }
 
-  if (fs.existsSync(path.join(projectDir, 'Makefile'))) {
+  const makefilePath = path.join(projectDir, 'Makefile');
+  if (fs.existsSync(makefilePath)) {
     pushUnique(stacks, 'Make');
+    const content = safeReadText(makefilePath);
+    for (const target of ['check', 'test', 'lint']) {
+      if (new RegExp(`^${target}:`, 'm').test(content)) {
+        pushUnique(checkCommands, `make ${target}`);
+      }
+    }
   }
 
   return { stacks, checkCommands };
 }
 
-export function renderIssueTrackerDoc({ repoSlug }) {
+export function renderIssueTrackerDoc({ repoSlug, skillsMode = 'copy' }) {
   const target = repoSlug || '<owner/repo>';
+  const protocolPath = skillsMode === 'none'
+    ? '~/.agents/skills/registrar-nota/PROTOCOL.md'
+    : '.agents/skills/registrar-nota/PROTOCOL.md';
+
   return `# Issue Tracker: GitHub Issues
 
 Los specs, tickets, bugs y mejoras de este **Proyecto** viven como **GitHub Issues** en \`${target}\`, gestionados mediante el CLI oficial \`gh\`, la **Extensión** \`roadmap\` y los **Skills** \`issue-grouping\`, \`to-spec\`, \`to-tickets\`, \`implement\`, \`ship\` y \`roadmap\`.
@@ -182,7 +217,7 @@ Los specs, tickets, bugs y mejoras de este **Proyecto** viven como **GitHub Issu
 
 ## Bandeja de Notas de Revisión (\`nota-revision\`)
 
-Los hallazgos capturados durante exploración o análisis se almacenan en una **Bandeja de Notas** *append-only* gestionada por \`/registrar-nota\` y \`/notas-a-tickets\` siguiendo \`.agents/skills/registrar-nota/PROTOCOL.md\` (incluyendo fallback local offline).
+Los hallazgos capturados durante exploración o análisis se almacenan en una **Bandeja de Notas** *append-only* gestionada por \`/registrar-nota\` y \`/notas-a-tickets\` siguiendo \`${protocolPath}\` (incluyendo fallback local offline).
 
 ## Referencias para Otros Skills
 
@@ -192,13 +227,15 @@ Los hallazgos capturados durante exploración o análisis se almacenan en una **
 }
 
 export function renderTriageLabelsDoc() {
-  const rows = [
-    '| Needs triage | `needs-triage` | Recién creado, pendiente de clasificación o contexto. |',
-    '| Needs info | `needs-info` | Falta información antes de poder decidir o especificar. |',
-    '| Ready for agent | `ready-for-agent` | Especificado y acotado; elegible para `/implement`. |',
-    '| Ready for human | `ready-for-human` | Requiere decisión o acción manual humana (**Puerta Humana**). |',
-    '| In progress | `in-progress` | Trabajo actualmente en curso. |',
-  ].join('\n');
+  const rows = CANONICAL_LABELS
+    .filter((label) => TRIAGE_ROLES.has(label.name))
+    .map((label) => `| ${TRIAGE_ROLES.get(label.name)} | \`${label.name}\` | ${label.description}. |`)
+    .join('\n');
+
+  const auxBullets = CANONICAL_LABELS
+    .filter((label) => !TRIAGE_ROLES.has(label.name))
+    .map((label) => `- \`${label.name}\`: ${label.description}.`)
+    .join('\n');
 
   return `# Triage Labels
 
@@ -210,9 +247,7 @@ ${rows}
 
 Etiquetas auxiliares del flujo de \`roadmap\` e \`issue-grouping\`:
 
-- \`spec\`: issue padre de una iniciativa o fase (sin Milestone).
-- \`blocked\`: bloqueo manual adicional cuando no hay arista nativa \`blocked_by\`.
-- \`nota-revision\`: **Bandeja de Notas** *append-only* pendiente de elevar a tickets (sin Milestone).
+${auxBullets}
 `;
 }
 
@@ -240,6 +275,7 @@ export function renderAgentsManagedBlock({
   skillsMode = 'copy',
   hasCodingStandards = false,
   checkCommands = [],
+  skillNames = ['roadmap', 'ship', 'issue-grouping', 'registrar-nota', 'notas-a-tickets'],
 }) {
   const target = repoSlug || '<owner/repo>';
   const lines = [
@@ -253,8 +289,9 @@ export function renderAgentsManagedBlock({
     lines.push('- **Estándares de código (revisión)**: [CODING_STANDARDS.md](CODING_STANDARDS.md) *(leído en `code-review`)*.');
   }
 
-  if (skillsMode !== 'none') {
-    lines.push('- **Skills del Proyecto**: [.agents/skills/](.agents/skills/) (`/roadmap`, `/ship`, `/issue-grouping`, `/registrar-nota`, `/notas-a-tickets`).');
+  if (skillsMode !== 'none' && skillNames.length > 0) {
+    const listed = skillNames.map((name) => `\`/${name}\``).join(', ');
+    lines.push(`- **Skills del Proyecto**: [.agents/skills/](.agents/skills/) (${listed}).`);
   }
 
   lines.push('');

@@ -147,6 +147,13 @@ test('discoverAinvSkills excluye HOST_ONLY_SKILLS y checkHostPreflight valida el
     const healthy = checkHostPreflight({ homeDir, ainvRoot: AINV_ROOT });
     assert.equal(healthy.ok, true);
     assert.deepEqual(healthy.missing, []);
+
+    // skills.json con entrada irrelevante debe fallar el pre-vuelo
+    const skillsJsonPath = path.join(homeDir, '.gemini', 'config', 'skills.json');
+    fs.writeFileSync(skillsJsonPath, JSON.stringify({ entries: [{ path: '/tmp/otro-repo/skills' }] }));
+    const stale = checkHostPreflight({ homeDir, ainvRoot: AINV_ROOT });
+    assert.equal(stale.ok, false);
+    assert.ok(stale.missing.some((m) => m.includes('skills.json')));
   });
 });
 
@@ -404,6 +411,24 @@ test('runInitAinv --dry-run no escribe archivos ni invoca createLabel', async ()
     assert.match(out, /docs\/agents\/issue-tracker\.md/);
     assert.match(out, /CODING_STANDARDS\.md/);
     assert.match(out, /nota-revision/);
+
+    // Sin remoto detectado en --dry-run, igual debe previsualizar las 8 etiquetas
+    const stdoutNoRepo = createBufferStream();
+    const codeNoRepo = await runInitAinv(['--cwd', projectDir, '--dry-run'], {
+      homeDir,
+      ainvRoot: AINV_ROOT,
+      detectRepo: async () => {
+        throw new Error('no git remote');
+      },
+      createLabel: () => {
+        labelCalls += 1;
+      },
+      stdout: stdoutNoRepo,
+      stderr: createBufferStream(),
+    });
+    assert.equal(codeNoRepo, 0);
+    assert.equal(labelCalls, 0);
+    assert.match(stdoutNoRepo.toString(), /\[dry-run\] nota-revision/);
   });
 });
 
