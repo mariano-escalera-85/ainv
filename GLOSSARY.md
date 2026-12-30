@@ -31,3 +31,7 @@ _Avoid_: Puerta contable, bloqueo técnico
 **Bandeja de Notas**:
 Registro *append-only* de hallazgos de revisión capturados durante exploración o análisis, separado de la fase de diseño y creación de tickets.
 _Avoid_: Borrador de ticket, issue temporal
+
+**Línea de Integración**:
+Vista viva e histórica que correlaciona ramas, commits y cambios locales de Git con los tickets y Milestones de un **Proyecto** para mostrar cómo avanzan e integran hacia la rama base.
+_Avoid_: Cuadro paralelo, historial de git
