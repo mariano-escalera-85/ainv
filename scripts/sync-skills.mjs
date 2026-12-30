@@ -13,6 +13,7 @@ const MANIFEST_PATH = path.join(ROOT, 'ainv.skills.json');
 const args = new Set(process.argv.slice(2));
 const CHECK_ONLY = args.has('--check');
 const UPDATE_UPSTREAM = args.has('--update');
+const REPO_ONLY = args.has('--repo-only');
 
 function expandHome(p) {
   if (!p) return p;
@@ -297,16 +298,37 @@ function syncSymlinks(manifest, localSkills, errors) {
   }
 }
 
+function validateManifest(manifest, errors) {
+  if (!manifest || typeof manifest !== 'object') {
+    errors.push('Invalid ainv.skills.json: expected JSON object');
+    return;
+  }
+  if (!Array.isArray(manifest.upstream)) {
+    errors.push('Invalid ainv.skills.json: expected "upstream" array');
+  }
+  if (!manifest.local || typeof manifest.local.root !== 'string' || !Array.isArray(manifest.local.categories)) {
+    errors.push('Invalid ainv.skills.json: expected "local.root" string and "local.categories" array');
+  }
+  if (!manifest.targets || typeof manifest.targets.antigravitySkillsJson !== 'string') {
+    errors.push('Invalid ainv.skills.json: expected "targets.antigravitySkillsJson" string');
+  }
+}
+
 function main() {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
   const errors = [];
 
-  const { skills: localSkills, activeCategories } = scanLocalSkills(manifest, errors);
+  validateManifest(manifest, errors);
+  const { skills: localSkills, activeCategories } = errors.length === 0
+    ? scanLocalSkills(manifest, errors)
+    : { skills: [], activeCategories: [] };
   console.log(`Local skills validated: ${localSkills.map((s) => `${s.category}/${s.name}`).join(', ') || '(none)'}`);
 
-  const upstreamEntries = syncUpstream(manifest, errors);
-  syncAntigravitySkillsJson(manifest, upstreamEntries, activeCategories, errors);
-  syncSymlinks(manifest, localSkills, errors);
+  if (!REPO_ONLY && errors.length === 0) {
+    const upstreamEntries = syncUpstream(manifest, errors);
+    syncAntigravitySkillsJson(manifest, upstreamEntries, activeCategories, errors);
+    syncSymlinks(manifest, localSkills, errors);
+  }
 
   if (errors.length > 0) {
     console.error('\nSkill sync errors:');
@@ -316,7 +338,11 @@ function main() {
     process.exit(1);
   }
 
-  console.log(CHECK_ONLY ? '\nSkill check passed.' : '\nSkill sync complete.');
+  if (REPO_ONLY) {
+    console.log('\nSkill repo check passed.');
+  } else {
+    console.log(CHECK_ONLY ? '\nSkill check passed.' : '\nSkill sync complete.');
+  }
 }
 
 main();

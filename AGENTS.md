@@ -1,44 +1,15 @@
 # ainv
 
-Monorepo del ambiente de desarrollo agéntico: centraliza **skills** y **extensiones de IDE** (y futuras herramientas standalone) para usarlos y evolucionarlos en conjunto.
+Taller personal multi-proyecto en monorepo (`npm workspaces`): centraliza **skills**, **extensiones de IDE** y núcleos compartidos para Antigravity (IDE, CLI e iOS).
 
-## Estructura
+## Navegación
 
-```text
-ainv/
-├── skills/                 # Skills propios (engineering/, productivity/)
-├── extensions/             # Extensiones de IDE / VS Code / Antigravity
-│   └── roadmap/            # Extensión mariano-escalera.roadmap (antes github-roadmap-tree)
-├── scripts/                # setup, sync-skills, install-extensions
-├── docs/agents/            # Convenciones de issue tracker y triage
-├── ainv.skills.json        # Manifiesto de skills locales y dependencia mattpocock-skills
-└── apps/                   # (Futuro) herramientas o clientes standalone
-```
-
-## Convenciones para skills (`skills/`)
-
-- Cada skill vive en `skills/<categoria>/<nombre>/SKILL.md` con frontmatter YAML (`name` igual al nombre de carpeta y `description` no vacía).
-- Al redactar o editar skills, consulta `writing-for-agents` y su `SKILL-MECHANICS.md`.
-- Extiende y compone los skills de `mattpocock-skills` (`implement`, `code-review`, `pr`, `tdd`, `to-spec`, `to-tickets`, etc.) mediante referencias por nombre, sin duplicarlos ni modificar `~/.agents/mattpocock-skills` directamente.
-- Los skills con efectos externos irreversibles (`git push`, cierres en el issue tracker, despliegues) declaran `disable-model-invocation: true` para mantener cero carga de contexto y exigir invocación explícita del usuario.
-- Tras crear, renombrar o eliminar un skill, ejecuta `npm run sync:skills`.
-
-## Convenciones para extensiones (`extensions/*`)
-
-- Mantén cero dependencias de runtime por defecto; usa APIs nativas de Node.js (`>= 18`) y `vscode`.
-- El campo `"name"` en `extensions/<dir>/package.json` **no** lleva scope `@ainv/` porque Antigravity / VS Code construye el ID como `${publisher}.${name}`.
-- Tras modificar una extensión, ejecuta `npm test` y `npm run install:extensions`, y recarga la ventana del IDE (`Ctrl+Shift+P` → `Developer: Reload Window`).
-
-## Issue tracker y navegación
-
-- **Issue tracker**: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) (`mariano-escalera-85/ainv` vía `gh`, `PRs as a request surface: no`).
-- **Triage labels**: [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
-- **Dominio y ADRs**: [GLOSSARY.md](GLOSSARY.md) · [docs/adr/](docs/adr/).
-- **Skills**: [skills/README.md](skills/README.md).
-- **Extensión Roadmap**: [extensions/roadmap/README.md](extensions/roadmap/README.md).
+- **Issue tracker y triage**: [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) (`mariano-escalera-85/ainv` vía `gh`, `PRs as a request surface: no`) · [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
+- **Dominio y ADRs**: [GLOSSARY.md](GLOSSARY.md) · [docs/adr/](docs/adr/) *(al nombrar conceptos de dominio o cambiar arquitectura/empaquetado)*.
+- **Estándares de código (revisión)**: [CODING_STANDARDS.md](CODING_STANDARDS.md) *(leído en `code-review`)*.
+- **Skills**: [skills/README.md](skills/README.md) *(al editar `skills/`, consulta `writing-for-agents` y `SKILL-MECHANICS.md`; compone `mattpocock-skills` por nombre sin modificar `~/.agents/mattpocock-skills`, usa `disable-model-invocation: true` para efectos externos irreversibles y corre `npm run sync:skills`)*.
+- **Núcleo y extensiones**: `packages/roadmap-core/` · [extensions/roadmap/README.md](extensions/roadmap/README.md) *(tras editar `packages/` o `extensions/`, corre `npm run install:extensions` y recarga la ventana con `Developer: Reload Window`)*.
 
 ## Checks ejecutables
 
-- `npm run check` — ejecuta `npm test` (todos los workspaces) + `node scripts/sync-skills.mjs --check`.
-- `npm run sync:skills` — sincroniza `mattpocock-skills`, `~/.gemini/config/skills.json` y symlinks en `~/.agents/skills`.
-- `npm run install:extensions` — instala todas las extensiones en Antigravity IDE y limpia IDs legados.
+`npm run check` (`check:repo` + sincronización en el host) · `npm run check:repo` (CI / sin estado del host) · `npm run sync:skills` · `npm run install:extensions`

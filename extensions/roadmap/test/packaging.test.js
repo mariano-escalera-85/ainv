@@ -9,6 +9,7 @@ const { execFileSync } = require('node:child_process');
 
 const EXT_ROOT = path.resolve(__dirname, '..');
 const INSTALL_SCRIPT = path.join(EXT_ROOT, 'scripts', 'install-antigravity.cjs');
+const PACKAGE_VSIX_SCRIPT = path.join(EXT_ROOT, 'scripts', 'package-vsix.cjs');
 const extPkg = JSON.parse(fs.readFileSync(path.join(EXT_ROOT, 'package.json'), 'utf8'));
 const EXPECTED_FOLDER = `${extPkg.publisher}.${extPkg.name}-${extPkg.version}`;
 
@@ -43,5 +44,25 @@ test('install-antigravity empaqueta vendor/roadmap-core y carga autónomamente',
         assert.equal(model.frontierGroups[2].label, 'Puertas Humanas');
     } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+});
+
+test('package-vsix incluye vendor/roadmap-core completo dentro del archivo .vsix', () => {
+    execFileSync(process.execPath, [PACKAGE_VSIX_SCRIPT], { stdio: 'pipe' });
+
+    const vsixPath = path.join(EXT_ROOT, 'dist', `${extPkg.name}-${extPkg.version}.vsix`);
+    assert.equal(fs.existsSync(vsixPath), true, `Falta ${vsixPath}`);
+
+    const entries = execFileSync('unzip', ['-Z1', vsixPath], { encoding: 'utf8' })
+        .split(/\r?\n/)
+        .filter(Boolean);
+
+    for (const required of [
+        'extension/vendor/roadmap-core/package.json',
+        'extension/vendor/roadmap-core/src/index.js',
+        'extension/vendor/roadmap-core/src/treeModel.js',
+        'extension/vendor/roadmap-core/src/settings.js',
+    ]) {
+        assert.equal(entries.includes(required), true, `Falta ${required} en ${vsixPath}`);
     }
 });
