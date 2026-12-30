@@ -1,6 +1,7 @@
 'use strict';
 
 const vscode = require('vscode');
+const { statusLabelForCategory, buildIssueDescription } = require('./issuePresentation');
 
 function iconForCategory(category) {
     switch (category) {
@@ -14,6 +15,8 @@ function iconForCategory(category) {
             return new vscode.ThemeIcon('watch', new vscode.ThemeColor('charts.yellow'));
         case 'needs-triage':
             return new vscode.ThemeIcon('tag', new vscode.ThemeColor('descriptionForeground'));
+        case 'review-notes':
+            return new vscode.ThemeIcon('notebook', new vscode.ThemeColor('charts.yellow'));
         case 'container':
             return new vscode.ThemeIcon('folder-opened', new vscode.ThemeColor('charts.blue'));
         case 'closed':
@@ -22,29 +25,6 @@ function iconForCategory(category) {
             return new vscode.ThemeIcon('circle-slash', new vscode.ThemeColor('charts.purple'));
         default:
             return new vscode.ThemeIcon('circle-outline');
-    }
-}
-
-function statusLabelForCategory(category) {
-    switch (category) {
-        case 'frontier':
-            return 'Frontera (listo hoy)';
-        case 'in-progress':
-            return 'En progreso';
-        case 'human-gate':
-            return 'Puerta humana';
-        case 'blocked':
-            return 'Bloqueado';
-        case 'needs-triage':
-            return 'Por clasificar (triage)';
-        case 'container':
-            return 'Spec / Contenedor';
-        case 'closed':
-            return 'Completado';
-        case 'closed-not-planned':
-            return 'Cerrado (no planeado / absorbido)';
-        default:
-            return 'Abierto';
     }
 }
 
@@ -75,34 +55,6 @@ function buildIssueTooltip(issue, meta) {
     return md;
 }
 
-function buildIssueDescription(node, { compact = false } = {}) {
-    const { meta } = node;
-    const parts = [];
-
-    if (meta.category === 'frontier') {
-        parts.push('Listo');
-    } else if (meta.category === 'human-gate' && meta.openBlocking.length > 0) {
-        parts.push(`desbloquea: ${meta.openBlocking.map((b) => `#${b.number}`).join(', ')}`);
-    } else if (meta.category === 'blocked' && meta.openBlockers.length > 0) {
-        parts.push(`bloq: ${meta.openBlockers.map((b) => `#${b.number}`).join(', ')}`);
-    } else if (meta.category === 'closed-not-planned') {
-        parts.push('absorbido');
-    }
-
-    if (meta.subTotal > 0) {
-        parts.push(`${meta.subDone}/${meta.subTotal}`);
-    }
-    if (meta.checklistTotal > 0) {
-        parts.push(`${meta.checklistDone}/${meta.checklistTotal} tareas`);
-    }
-
-    if (compact && node.issue.milestone) {
-        parts.push(node.issue.milestone.title.split('—')[0].trim());
-    }
-
-    return parts.join(' · ');
-}
-
 function makeIssueTreeItem(node, { showChecklists = true, compact = false, defaultExpanded = false } = {}) {
     const { issue, meta, children } = node;
     const hasSubChildren = Array.isArray(children) && children.length > 0;
@@ -128,6 +80,8 @@ function makeIssueTreeItem(node, { showChecklists = true, compact = false, defau
 
     if (issue.state !== 'OPEN') {
         item.contextValue = 'issueClosed';
+    } else if (meta.category === 'review-notes') {
+        item.contextValue = 'issueReviewNotes';
     } else if (meta.isInProgress) {
         item.contextValue = 'issueOpenInProgress';
     } else {
@@ -302,4 +256,5 @@ module.exports = {
     FrontierTreeProvider,
     RoadmapTreeProvider,
     statusLabelForCategory,
+    buildIssueDescription,
 };

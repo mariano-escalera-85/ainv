@@ -1,7 +1,6 @@
 'use strict';
 
-const vscode = require('vscode');
-const { statusLabelForCategory } = require('./treeProviders');
+const { statusLabelForCategory } = require('./issuePresentation');
 const { escapeHtml, renderMarkdownBody, labelStyleVars } = require('./markdownRenderer');
 
 const ICONS = {
@@ -361,6 +360,7 @@ function buildPreviewHtml({ issue, meta, details, model }) {
     .roadmap-pill.cat-human-gate { border-color: rgba(244,63,94,0.55); color: #fb7185; }
     .roadmap-pill.cat-in-progress { border-color: rgba(56,189,248,0.55); color: #38bdf8; }
     .roadmap-pill.cat-blocked { border-color: rgba(210,153,34,0.55); color: #d29922; }
+    .roadmap-pill.cat-review-notes { border-color: rgba(251,202,4,0.6); color: #fbca04; }
 
     /* Buttons */
     .gh-btn {
@@ -790,7 +790,9 @@ function buildPreviewHtml({ issue, meta, details, model }) {
         <div class="gh-title-row">
             <h1 class="gh-title">${escapeHtml(issue.title)}<span class="gh-title-num">#${issue.number}</span></h1>
             <div class="gh-header-actions">
-                <button type="button" class="gh-btn primary" data-action="copyImplement">Copiar /implement #${issue.number}</button>
+                ${meta && meta.category === 'review-notes'
+                    ? '<button type="button" class="gh-btn primary" data-action="copyNotesToTickets">Copiar /notas-a-tickets</button>'
+                    : `<button type="button" class="gh-btn primary" data-action="copyImplement">Copiar /implement #${issue.number}</button>`}
                 <button type="button" class="gh-btn" data-action="openBrowser">${ICONS.external}<span>GitHub</span></button>
             </div>
         </div>
@@ -848,10 +850,12 @@ function buildPreviewHtml({ issue, meta, details, model }) {
             <div class="sb-section">
                 <div class="sb-heading">Acciones del Agente</div>
                 <div class="agent-actions">
-                    <button type="button" class="gh-btn full" data-action="copyImplement">Copiar /implement #${issue.number}</button>
+                    ${meta && meta.category === 'review-notes'
+                        ? '<button type="button" class="gh-btn full" data-action="copyNotesToTickets">Copiar /notas-a-tickets</button>'
+                        : `<button type="button" class="gh-btn full" data-action="copyImplement">Copiar /implement #${issue.number}</button>
                     <button type="button" class="gh-btn full" data-action="copyGrill">Copiar /grill-with-docs #${issue.number}</button>
                     <button type="button" class="gh-btn full" data-action="copyTriage">Copiar /triage #${issue.number}</button>
-                    <button type="button" class="gh-btn full" data-action="toggleInProgress">${meta && meta.isInProgress ? 'Quitar in-progress' : 'Marcar in-progress'}</button>
+                    <button type="button" class="gh-btn full" data-action="toggleInProgress">${meta && meta.isInProgress ? 'Quitar in-progress' : 'Marcar in-progress'}</button>`}
                 </div>
             </div>
         </aside>
@@ -932,6 +936,7 @@ class IssuePreviewManager {
         }
         this.currentNumber = issueNumber;
         if (!this.panel) {
+            const vscode = require('vscode');
             this.panel = vscode.window.createWebviewPanel(
                 'roadmap.preview',
                 `Issue #${issueNumber}`,
@@ -947,6 +952,7 @@ class IssuePreviewManager {
                 await this.handlers.onMessage(msg, this.currentNumber);
             });
         } else {
+            const vscode = require('vscode');
             this.panel.reveal(vscode.ViewColumn.Active);
         }
 

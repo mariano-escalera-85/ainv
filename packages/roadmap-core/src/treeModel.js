@@ -6,6 +6,7 @@ const DEFAULT_CONFIG = {
     blockedLabel: 'blocked',
     triageLabels: ['needs-triage', 'needs-info'],
     readyForAgentLabel: 'ready-for-agent',
+    reviewNotesLabel: 'nota-revision',
     showClosed: false,
     showChecklists: true,
     searchText: '',
@@ -61,10 +62,13 @@ function classifyIssue(issue, childIssues = [], rawConfig = {}) {
     const hasBlockedLabel = cfg.blockedLabel ? labelSet.has(cfg.blockedLabel) : false;
     const hasTriage = cfg.triageLabels.some((lbl) => labelSet.has(lbl));
     const isReadyForAgent = cfg.readyForAgentLabel ? labelSet.has(cfg.readyForAgentLabel) : false;
+    const hasReviewNotes = cfg.reviewNotesLabel ? labelSet.has(cfg.reviewNotesLabel) : false;
 
     let category = 'frontier';
     if (issue.state !== 'OPEN') {
         category = issue.stateReason === 'NOT_PLANNED' ? 'closed-not-planned' : 'closed';
+    } else if (hasReviewNotes) {
+        category = 'review-notes';
     } else if (hasHumanGate) {
         category = 'human-gate';
     } else if (hasInProgress) {
@@ -93,6 +97,7 @@ function classifyIssue(issue, childIssues = [], rawConfig = {}) {
         openBlocking,
         checklist,
         checklistDone,
+        checklistPending: checklist.length - checklistDone,
         checklistTotal: checklist.length,
         subTotal: totalSub,
         subDone: doneSub,
@@ -120,8 +125,9 @@ function compareByStateAndNumber(a, b, metaMap) {
         container: 3,
         blocked: 4,
         'needs-triage': 5,
-        closed: 6,
-        'closed-not-planned': 7,
+        'review-notes': 6,
+        closed: 7,
+        'closed-not-planned': 8,
     };
     const ma = metaMap.get(a.number);
     const mb = metaMap.get(b.number);
@@ -214,6 +220,7 @@ function buildRoadmapModel(data, rawOptions = {}) {
     const inProgress = [];
     const humanGates = [];
     const triage = [];
+    const reviewNotes = [];
 
     for (const issue of issues) {
         if (issue.state !== 'OPEN') continue;
@@ -221,7 +228,9 @@ function buildRoadmapModel(data, rawOptions = {}) {
         const meta = metaMap.get(issue.number);
         const item = { kind: 'issue', issue, meta, children: [] };
 
-        if (meta.category === 'frontier') {
+        if (meta.category === 'review-notes') {
+            reviewNotes.push(item);
+        } else if (meta.category === 'frontier') {
             frontier.push(item);
         } else if (meta.category === 'in-progress') {
             inProgress.push(item);
@@ -249,6 +258,7 @@ function buildRoadmapModel(data, rawOptions = {}) {
 
     inProgress.sort((a, b) => a.issue.number - b.issue.number);
     triage.sort((a, b) => a.issue.number - b.issue.number);
+    reviewNotes.sort((a, b) => a.issue.number - b.issue.number);
 
     const milestoneBuckets = new Map();
     for (const ms of rawMilestones) {
@@ -267,6 +277,10 @@ function buildRoadmapModel(data, rawOptions = {}) {
     };
 
     for (const issue of issues) {
+        const meta = metaMap.get(issue.number);
+        if (options.reviewNotesLabel && meta.labels.includes(options.reviewNotesLabel)) {
+            continue;
+        }
         const msKey = issue.milestone ? issue.milestone.number : noMilestoneKey;
         const bucket = msKey === noMilestoneKey
             ? noMilestoneBucket
@@ -333,6 +347,7 @@ function buildRoadmapModel(data, rawOptions = {}) {
 
     const openTotal = issues.filter((i) => i.state === 'OPEN').length;
     const closedTotal = issues.length - openTotal;
+    const reviewNotesPendingCount = reviewNotes.reduce((sum, item) => sum + item.meta.checklistPending, 0);
 
     return {
         repository: data ? data.repository : null,
@@ -345,12 +360,15 @@ function buildRoadmapModel(data, rawOptions = {}) {
             inProgressCount: inProgress.length,
             humanGatesCount: humanGates.length,
             triageCount: triage.length,
+            reviewNotesCount: reviewNotes.length,
+            reviewNotesPendingCount,
         },
         frontierGroups: [
             { kind: 'group', id: 'frontier', label: 'Frontera Activa — Listos hoy', items: frontier },
             { kind: 'group', id: 'in-progress', label: 'En Progreso', items: inProgress },
             { kind: 'group', id: 'human-gate', label: 'Puertas Humanas', items: humanGates },
             { kind: 'group', id: 'needs-triage', label: 'Por Clasificar (Triage)', items: triage },
+            { kind: 'group', id: 'review-notes', label: 'Bandejas de Notas', items: reviewNotes },
         ],
         milestoneNodes,
         issueMap,

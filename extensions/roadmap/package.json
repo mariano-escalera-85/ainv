@@ -107,6 +107,11 @@
         "icon": "$(tag)"
       },
       {
+        "command": "roadmap.copyNotesToTicketsCmd",
+        "title": "Copiar /notas-a-tickets",
+        "icon": "$(note)"
+      },
+      {
         "command": "roadmap.copyIssueRef",
         "title": "Copiar #N y título",
         "icon": "$(clippy)"
@@ -172,6 +177,11 @@
           "group": "inline@1"
         },
         {
+          "command": "roadmap.copyNotesToTicketsCmd",
+          "when": "viewItem == issueReviewNotes",
+          "group": "inline@1"
+        },
+        {
           "command": "roadmap.openInBrowser",
           "when": "viewItem =~ /^issue/",
           "group": "inline@2"
@@ -202,6 +212,11 @@
           "group": "2_copy@3"
         },
         {
+          "command": "roadmap.copyNotesToTicketsCmd",
+          "when": "viewItem == issueReviewNotes",
+          "group": "2_copy@1"
+        },
+        {
           "command": "roadmap.copyIssueRef",
           "when": "viewItem =~ /^issue/",
           "group": "2_copy@4"
@@ -218,7 +233,7 @@
         },
         {
           "command": "roadmap.closeIssue",
-          "when": "viewItem =~ /^issueOpen/",
+          "when": "viewItem =~ /^issueOpen/ || viewItem == issueReviewNotes",
           "group": "4_state@1"
         },
         {
@@ -288,6 +303,11 @@
           "default": "/triage #{number}",
           "description": "Plantilla al copiar el comando de triage."
         },
+        "roadmap.notesToTicketsCommandTemplate": {
+          "type": "string",
+          "default": "/notas-a-tickets",
+          "description": "Plantilla al copiar el comando para procesar una Bandeja de Notas."
+        },
         "roadmap.humanGateLabels": {
           "type": "array",
           "items": {
@@ -323,6 +343,11 @@
           "type": "string",
           "default": "ready-for-agent",
           "description": "Etiqueta priorizada al ordenar la Frontera Activa."
+        },
+        "roadmap.reviewNotesLabel": {
+          "type": "string",
+          "default": "nota-revision",
+          "description": "Etiqueta que clasifica un issue abierto como Bandeja de Notas (excluida de Frontera Activa y Milestones)."
         }
       }
     }

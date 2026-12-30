@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DEFAULT_CONFIG } = require('./treeModel');
 
-const STRING_KEYS = ['repository', 'inProgressLabel', 'blockedLabel', 'readyForAgentLabel'];
+const STRING_KEYS = ['repository', 'inProgressLabel', 'blockedLabel', 'readyForAgentLabel', 'reviewNotesLabel'];
 const BOOLEAN_KEYS = ['showClosed', 'showChecklists'];
 const STRING_ARRAY_KEYS = ['humanGateLabels', 'triageLabels'];
 

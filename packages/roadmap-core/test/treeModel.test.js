@@ -4,8 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DEFAULT_CONFIG, parseChecklist, classifyIssue, buildRoadmapModel } = require('../src');
 
-test('DEFAULT_CONFIG usa únicamente ready-for-human como etiqueta de Puerta Humana', () => {
+test('DEFAULT_CONFIG usa únicamente ready-for-human como etiqueta de Puerta Humana y nota-revision para Bandejas de Notas', () => {
     assert.deepEqual(DEFAULT_CONFIG.humanGateLabels, ['ready-for-human']);
+    assert.equal(DEFAULT_CONFIG.reviewNotesLabel, 'nota-revision');
 });
 
 test('parseChecklist extrae items ignorando bloques de código', () => {
@@ -141,4 +142,78 @@ test('buildRoadmapModel arma árbol multi-nivel sin ciclos, preserva ancestros y
     assert.equal(filtered.milestoneNodes.length, 1);
     assert.equal(filtered.milestoneNodes[0].children[0].issue.number, 10);
     assert.equal(filtered.milestoneNodes[0].children[0].children[0].issue.number, 12);
+});
+
+test('classifyIssue y buildRoadmapModel separan Bandejas de Notas (nota-revision) de Frontera Activa y Milestones', () => {
+    const openTray = {
+        number: 1,
+        title: 'Notas de revisión: Evolución de ainv',
+        state: 'OPEN',
+        milestone: { number: 1, title: '01 · Núcleo' },
+        labels: [{ name: 'nota-revision' }, { name: 'ready-for-agent' }, { name: 'in-progress' }],
+        parentNumber: null,
+        blockedBy: [],
+        blocking: [],
+        body: '- [ ] [N-01] Pendiente\n- [x] [N-02] Procesada',
+    };
+    const closedTray = {
+        number: 99,
+        title: 'Notas cerradas',
+        state: 'CLOSED',
+        stateReason: 'COMPLETED',
+        milestone: null,
+        labels: [{ name: 'nota-revision' }],
+        parentNumber: null,
+        blockedBy: [],
+        blocking: [],
+        body: '- [x] [N-01] Listo',
+    };
+    const ticket = {
+        number: 4,
+        title: 'Ticket normal',
+        state: 'OPEN',
+        milestone: { number: 1, title: '01 · Núcleo' },
+        labels: [{ name: 'ready-for-agent' }],
+        parentNumber: null,
+        blockedBy: [],
+        blocking: [],
+        body: '',
+    };
+
+    const meta = classifyIssue(openTray);
+    assert.equal(meta.category, 'review-notes');
+    assert.equal(meta.checklistTotal, 2);
+    assert.equal(meta.checklistDone, 1);
+    assert.equal(meta.checklistPending, 1);
+
+    const model = buildRoadmapModel(
+        {
+            repository: { nameWithOwner: 'acme/demo' },
+            milestones: [{ number: 1, title: '01 · Núcleo', state: 'OPEN' }],
+            issues: [openTray, closedTray, ticket],
+        },
+        { showClosed: true, searchText: '' }
+    );
+
+    const frontierGroup = model.frontierGroups.find((g) => g.id === 'frontier');
+    const reviewNotesGroup = model.frontierGroups.find((g) => g.id === 'review-notes');
+    assert.ok(reviewNotesGroup);
+    assert.equal(reviewNotesGroup.label, 'Bandejas de Notas');
+    assert.deepEqual(reviewNotesGroup.items.map((i) => i.issue.number), [1]);
+    assert.deepEqual(frontierGroup.items.map((i) => i.issue.number), [4]);
+    assert.equal(model.summary.reviewNotesCount, 1);
+    assert.equal(model.summary.reviewNotesPendingCount, 1);
+    assert.equal(model.issueMap.has(1), true);
+    assert.equal(model.metaMap.get(1).category, 'review-notes');
+
+    const milestoneIssueNumbers = model.milestoneNodes.flatMap((m) => m.children.map((c) => c.issue.number));
+    assert.equal(milestoneIssueNumbers.includes(1), false);
+    assert.equal(milestoneIssueNumbers.includes(99), false);
+
+    const custom = classifyIssue(
+        { ...ticket, labels: [{ name: 'custom-notes' }] },
+        [],
+        { reviewNotesLabel: 'custom-notes' }
+    );
+    assert.equal(custom.category, 'review-notes');
 });

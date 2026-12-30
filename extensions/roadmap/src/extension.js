@@ -27,11 +27,13 @@ function getConfig() {
         implementCommandTemplate: cfg.get('implementCommandTemplate', '/implement #{number}'),
         grillCommandTemplate: cfg.get('grillCommandTemplate', '/grill-with-docs #{number}'),
         triageCommandTemplate: cfg.get('triageCommandTemplate', '/triage #{number}'),
+        notesToTicketsCommandTemplate: cfg.get('notesToTicketsCommandTemplate', '/notas-a-tickets'),
         humanGateLabels: cfg.get('humanGateLabels', DEFAULT_CONFIG.humanGateLabels),
         inProgressLabel: cfg.get('inProgressLabel', DEFAULT_CONFIG.inProgressLabel),
         blockedLabel: cfg.get('blockedLabel', DEFAULT_CONFIG.blockedLabel),
         triageLabels: cfg.get('triageLabels', DEFAULT_CONFIG.triageLabels),
         readyForAgentLabel: cfg.get('readyForAgentLabel', DEFAULT_CONFIG.readyForAgentLabel),
+        reviewNotesLabel: cfg.get('reviewNotesLabel', DEFAULT_CONFIG.reviewNotesLabel),
     };
 }
 
@@ -81,7 +83,8 @@ function activate(context) {
         if (state.model) {
             const s = state.model.summary;
             const repoName = state.repo ? state.repo.nameWithOwner : '';
-            frontierView.description = `${repoName} · ${s.frontierCount} listos · ${s.humanGatesCount} puertas`;
+            const notesSuffix = s.reviewNotesCount > 0 ? ` · ${s.reviewNotesCount} notas` : '';
+            frontierView.description = `${repoName} · ${s.frontierCount} listos · ${s.humanGatesCount} puertas${notesSuffix}`;
             roadmapView.description = state.searchText
                 ? `Filtro: "${state.searchText}"`
                 : `${s.closed}/${s.total} cerrados`;
@@ -297,6 +300,8 @@ function activate(context) {
                 await copyCommand(target, 'grillCommandTemplate', 'grilling');
             } else if (msg.action === 'copyTriage') {
                 await copyCommand(target, 'triageCommandTemplate', 'triage');
+            } else if (msg.action === 'copyNotesToTickets') {
+                await copyCommand(target, 'notesToTicketsCommandTemplate', 'procesar notas');
             } else if (msg.action === 'toggleInProgress') {
                 await toggleInProgress(target);
             } else if (msg.action === 'comment') {
@@ -390,6 +395,9 @@ function activate(context) {
         ),
         vscode.commands.registerCommand('roadmap.copyTriageCmd', (arg) =>
             copyCommand(arg, 'triageCommandTemplate', 'triage')
+        ),
+        vscode.commands.registerCommand('roadmap.copyNotesToTicketsCmd', (arg) =>
+            copyCommand(arg, 'notesToTicketsCommandTemplate', 'procesar notas')
         ),
         vscode.commands.registerCommand('roadmap.copyIssueRef', async (arg) => {
             const issue = resolveIssueFromArg(arg, state);
