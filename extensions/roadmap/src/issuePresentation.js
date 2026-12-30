@@ -41,6 +41,8 @@ function buildIssueDescription(node, { compact = false } = {}) {
 
     if (meta.category === 'frontier') {
         parts.push('Listo');
+    } else if (meta.category === 'container' && meta.isReadyToClose) {
+        parts.push('Listo para cerrar');
     } else if (meta.category === 'human-gate' && meta.openBlocking.length > 0) {
         parts.push(`desbloquea: ${meta.openBlocking.map((b) => `#${b.number}`).join(', ')}`);
     } else if (meta.category === 'blocked' && meta.openBlockers.length > 0) {

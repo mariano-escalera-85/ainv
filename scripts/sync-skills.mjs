@@ -1,98 +1,24 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {
+  expandHome,
+  toTildePath,
+  readSkillsManifest,
+  scanLocalSkills,
+  validateSkillDocsAndPaths,
+} from './lib/skills-manifest.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
-const MANIFEST_PATH = path.join(ROOT, 'ainv.skills.json');
 
 const args = new Set(process.argv.slice(2));
 const CHECK_ONLY = args.has('--check');
 const UPDATE_UPSTREAM = args.has('--update');
 const REPO_ONLY = args.has('--repo-only');
-
-function expandHome(p) {
-  if (!p) return p;
-  if (p === '~') return os.homedir();
-  if (p.startsWith('~/')) return path.join(os.homedir(), p.slice(2));
-  return path.resolve(p);
-}
-
-function toTildePath(absPath) {
-  const home = os.homedir();
-  const resolved = path.resolve(absPath);
-  if (resolved === home) return '~';
-  if (resolved.startsWith(`${home}${path.sep}`)) {
-    return `~/${path.relative(home, resolved)}`;
-  }
-  return resolved;
-}
-
-function parseFrontmatter(content) {
-  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
-  if (!match) return null;
-  const data = {};
-  for (const rawLine of match[1].split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
-    const idx = line.indexOf(':');
-    if (idx === -1) continue;
-    const key = line.slice(0, idx).trim();
-    let val = line.slice(idx + 1).trim();
-    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-      val = val.slice(1, -1);
-    }
-    data[key] = val;
-  }
-  return data;
-}
-
-function scanLocalSkills(manifest, errors) {
-  const localRoot = path.join(ROOT, manifest.local.root);
-  const skills = [];
-  const activeCategories = [];
-
-  for (const category of manifest.local.categories) {
-    const catDir = path.join(localRoot, category);
-    if (!fs.existsSync(catDir)) continue;
-
-    let hasSkills = false;
-    const entries = fs.readdirSync(catDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      const skillDir = path.join(catDir, entry.name);
-      const skillMd = path.join(skillDir, 'SKILL.md');
-      if (!fs.existsSync(skillMd)) {
-        errors.push(`Local skill missing SKILL.md: ${skillDir}`);
-        continue;
-      }
-      const content = fs.readFileSync(skillMd, 'utf8');
-      const fm = parseFrontmatter(content);
-      if (!fm) {
-        errors.push(`Local skill missing YAML frontmatter: ${skillMd}`);
-        continue;
-      }
-      if (fm.name !== entry.name) {
-        errors.push(`Local skill frontmatter name "${fm.name}" does not match folder "${entry.name}" (${skillMd})`);
-      }
-      if (!fm.description || !fm.description.trim()) {
-        errors.push(`Local skill missing non-empty description: ${skillMd}`);
-      }
-      hasSkills = true;
-      skills.push({ category, name: entry.name, dir: skillDir });
-    }
-
-    if (hasSkills) {
-      activeCategories.push({ category, dir: catDir, tildePath: toTildePath(catDir) });
-    }
-  }
-
-  return { skills, activeCategories };
-}
 
 function syncUpstream(manifest, errors) {
   const desiredEntries = [];
@@ -315,13 +241,16 @@ function validateManifest(manifest, errors) {
 }
 
 function main() {
-  const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+  const manifest = readSkillsManifest(ROOT);
   const errors = [];
 
   validateManifest(manifest, errors);
   const { skills: localSkills, activeCategories } = errors.length === 0
-    ? scanLocalSkills(manifest, errors)
+    ? scanLocalSkills(ROOT, manifest, { errors, validate: true })
     : { skills: [], activeCategories: [] };
+  if (errors.length === 0) {
+    errors.push(...validateSkillDocsAndPaths(ROOT, localSkills));
+  }
   console.log(`Local skills validated: ${localSkills.map((s) => `${s.category}/${s.name}`).join(', ') || '(none)'}`);
 
   if (!REPO_ONLY && errors.length === 0) {

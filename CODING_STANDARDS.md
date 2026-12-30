@@ -5,7 +5,7 @@ Criterios de juicio usados por `code-review` en `ainv`. Las reglas mecánicas (c
 ## Vocabulario de dominio
 
 - Usa los términos canónicos de [GLOSSARY.md](GLOSSARY.md) (*Proyecto*, *Skill*, *Extensión*, *App*, *Frontera Activa*, *Puerta Humana*, *Bandeja de Notas*).
-- Mantén `packages/` y `extensions/` libres de terminología específica de un proyecto cliente; los overrides propios de un proyecto van en su `.vscode/settings.json`.
+- Mantén `packages/`, `extensions/` y `scripts/` libres de terminología específica de un proyecto cliente; los overrides propios de un proyecto van en su `.vscode/settings.json`.
 
 ## Separación pura vs. host del IDE (`extensions/*`)
 

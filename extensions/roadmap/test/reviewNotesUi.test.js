@@ -88,3 +88,21 @@ test('buildPreviewHtml renderiza estado Bandeja de Notas y acción Copiar /notas
     assert.match(html, /data-action="copyNotesToTickets"/);
     assert.match(html, /Copiar \/notas-a-tickets/);
 });
+
+test('issuePresentation indica Listo para cerrar cuando un contenedor alcanzó 100%', () => {
+    const { buildIssueDescription } = require('../src/issuePresentation');
+    const desc = buildIssueDescription({
+        issue: { number: 2, milestone: null },
+        meta: {
+            category: 'container',
+            isReadyToClose: true,
+            openBlocking: [],
+            openBlockers: [],
+            subTotal: 4,
+            subDone: 4,
+            checklistTotal: 0,
+            checklistDone: 0,
+        },
+    });
+    assert.equal(desc, 'Listo para cerrar · 4/4');
+});

@@ -14,6 +14,11 @@ import {
   renderAgentsManagedBlock,
   mergeAgentsMd,
 } from './lib/init-ainv-templates.mjs';
+import {
+  expandHome,
+  readSkillsManifest,
+  scanLocalSkills,
+} from './lib/skills-manifest.mjs';
 
 const { parseRepoSlug, detectRepository } = roadmapCore;
 
@@ -128,41 +133,9 @@ export function parseArgs(argv = []) {
   return parsed;
 }
 
-function expandHome(rawPath, homeDir) {
-  if (!rawPath) return rawPath;
-  if (rawPath === '~') return homeDir;
-  if (rawPath.startsWith('~/')) return path.join(homeDir, rawPath.slice(2));
-  return path.resolve(rawPath);
-}
-
-function readSkillsManifest(ainvRoot) {
-  const manifestPath = path.join(ainvRoot, 'ainv.skills.json');
-  return JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-}
-
-function scanAllLocalSkills(ainvRoot, manifest) {
-  const localRoot = path.join(ainvRoot, manifest.local.root);
-  const skills = [];
-
-  for (const category of manifest.local.categories) {
-    const catDir = path.join(localRoot, category);
-    if (!fs.existsSync(catDir)) continue;
-    const entries = fs.readdirSync(catDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      const skillDir = path.join(catDir, entry.name);
-      if (fs.existsSync(path.join(skillDir, 'SKILL.md'))) {
-        skills.push({ category, name: entry.name, dir: skillDir });
-      }
-    }
-  }
-
-  return skills;
-}
-
 export function discoverAinvSkills(ainvRoot = DEFAULT_AINV_ROOT) {
   const manifest = readSkillsManifest(ainvRoot);
-  return scanAllLocalSkills(ainvRoot, manifest).filter((s) => !HOST_ONLY_SKILLS.has(s.name));
+  return scanLocalSkills(ainvRoot, manifest).skills.filter((s) => !HOST_ONLY_SKILLS.has(s.name));
 }
 
 export function checkHostPreflight({ homeDir = os.homedir(), ainvRoot = DEFAULT_AINV_ROOT } = {}) {
@@ -224,7 +197,7 @@ export function checkHostPreflight({ homeDir = os.homedir(), ainvRoot = DEFAULT_
     }
   }
 
-  const allLocal = scanAllLocalSkills(ainvRoot, manifest);
+  const allLocal = scanLocalSkills(ainvRoot, manifest).skills;
   for (const rawDir of manifest.targets.symlinkDirs || []) {
     const dir = expandHome(rawDir, homeDir);
     if (!fs.existsSync(dir)) {

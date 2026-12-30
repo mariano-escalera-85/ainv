@@ -27,14 +27,21 @@ Los specs, tickets, bugs y mejoras de **`ainv`** viven como **GitHub Issues** en
   gh issue edit <parent> --add-sub-issue <child>
   ```
   Incluye `Part of #<parent>` al inicio del cuerpo del ticket hijo como respaldo legible.
-- **Dependencias de bloqueo (`Blocked by`)**:
+- **Dependencias de bloqueo (`Blocked by` y `blocking`)**:
   ```bash
   gh issue create --blocked-by <n1>,<n2> --title "..." --body "..."
   # o después de crearlo:
   gh issue edit <child> --add-blocked-by <blocker>
+  # consultar dependientes que bloquea <n>:
+  gh api graphql -H "GraphQL-Features: sub_issues,issue_types" -f query='{ repository(owner: "mariano-escalera-85", name: "ainv") { issue(number: <n>) { blocking(first: 20) { nodes { number title state } } } } }'
   ```
 - **Comentar y cerrar un issue**:
   Publica primero el resumen de resolución (`gh issue comment <number> --body "..."`) y después cierra (`gh issue close <number> --reason completed`).
+- **Consultar y cerrar un Milestone (al alcanzar 100 %)**:
+  ```bash
+  gh api repos/mariano-escalera-85/ainv/milestones/<n> --jq '{number,title,state,open_issues,closed_issues}'
+  gh api -X PATCH repos/mariano-escalera-85/ainv/milestones/<n> -f state=closed --jq '{number,title,state,open_issues,closed_issues}'
+  ```
 
 ## Pull Requests como Superficie de Triage
 

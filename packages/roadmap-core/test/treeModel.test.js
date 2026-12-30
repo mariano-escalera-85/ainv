@@ -232,3 +232,47 @@ test('classifyIssue y buildRoadmapModel separan Bandejas de Notas (nota-revision
     );
     assert.equal(custom.category, 'review-notes');
 });
+
+test('classifyIssue y buildRoadmapModel mantienen Spec/contenedor con todos los sub-issues cerrados fuera de Frontera Activa', () => {
+    const specBySummary = {
+        number: 2,
+        title: 'Fase 1',
+        state: 'OPEN',
+        labels: [{ name: 'spec' }, { name: 'ready-for-agent' }],
+        parentNumber: null,
+        subIssuesSummary: { total: 4, completed: 4 },
+        blockedBy: [],
+        blocking: [],
+        body: '',
+    };
+
+    const metaSummary = classifyIssue(specBySummary);
+    assert.equal(metaSummary.category, 'container');
+    assert.equal(metaSummary.isReadyToClose, true);
+
+    const closedChild = {
+        number: 3,
+        title: 'T1',
+        state: 'CLOSED',
+        stateReason: 'COMPLETED',
+        labels: [],
+        parentNumber: 2,
+        blockedBy: [],
+        blocking: [],
+        body: '',
+    };
+    const metaChildren = classifyIssue(
+        { ...specBySummary, subIssuesSummary: { total: 0, completed: 0 } },
+        [closedChild]
+    );
+    assert.equal(metaChildren.category, 'container');
+    assert.equal(metaChildren.isReadyToClose, true);
+
+    const model = buildRoadmapModel({
+        repository: { nameWithOwner: 'acme/demo' },
+        milestones: [],
+        issues: [specBySummary],
+    });
+    const frontierGroup = model.frontierGroups.find((g) => g.id === 'frontier');
+    assert.deepEqual(frontierGroup.items, []);
+});

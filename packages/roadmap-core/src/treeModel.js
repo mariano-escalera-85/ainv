@@ -68,6 +68,13 @@ function classifyIssue(issue, childIssues = [], rawConfig = {}) {
     const isReadyForAgent = cfg.readyForAgentLabel ? labelSet.has(cfg.readyForAgentLabel) : false;
     const hasReviewNotes = cfg.reviewNotesLabel ? labelSet.has(cfg.reviewNotesLabel) : false;
 
+    const totalSub = childIssues.length > 0
+        ? childIssues.length
+        : (issue.subIssuesSummary ? issue.subIssuesSummary.total : 0);
+    const doneSub = childIssues.length > 0
+        ? closedChildren.length
+        : (issue.subIssuesSummary ? issue.subIssuesSummary.completed : 0);
+
     let category = 'frontier';
     if (issue.state !== 'OPEN') {
         category = issue.stateReason === 'NOT_PLANNED' ? 'closed-not-planned' : 'closed';
@@ -81,16 +88,11 @@ function classifyIssue(issue, childIssues = [], rawConfig = {}) {
         category = 'blocked';
     } else if (hasTriage) {
         category = 'needs-triage';
-    } else if (openChildren.length > 0) {
+    } else if (openChildren.length > 0 || totalSub > 0) {
         category = 'container';
     }
 
-    const totalSub = childIssues.length > 0
-        ? childIssues.length
-        : (issue.subIssuesSummary ? issue.subIssuesSummary.total : 0);
-    const doneSub = childIssues.length > 0
-        ? closedChildren.length
-        : (issue.subIssuesSummary ? issue.subIssuesSummary.completed : 0);
+    const isReadyToClose = issue.state === 'OPEN' && totalSub > 0 && openChildren.length === 0 && doneSub >= totalSub;
 
     return {
         category,
@@ -98,6 +100,7 @@ function classifyIssue(issue, childIssues = [], rawConfig = {}) {
         isReadyForAgent,
         isInProgress: hasInProgress,
         isReviewNotes: hasReviewNotes,
+        isReadyToClose,
         openBlockers,
         openBlocking,
         checklist,
