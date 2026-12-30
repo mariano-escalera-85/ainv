@@ -21,7 +21,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DEFAULT_AINV_ROOT = path.resolve(__dirname, '..');
 
-export const HOST_ONLY_SKILLS = new Set(['init-ainv']);
+export const HOST_ONLY_SKILLS = new Set(['init-ainv', 'to-skill']);
 const VALID_SKILLS_MODES = new Set(['copy', 'symlink', 'none']);
 
 export const USAGE = [

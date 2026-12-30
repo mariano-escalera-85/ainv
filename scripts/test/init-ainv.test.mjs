@@ -128,6 +128,7 @@ test('parseArgs analiza flags soportados y rechaza opciones inválidas', () => {
 
 test('discoverAinvSkills excluye HOST_ONLY_SKILLS y checkHostPreflight valida el host', async () => {
   assert.equal(HOST_ONLY_SKILLS.has('init-ainv'), true);
+  assert.equal(HOST_ONLY_SKILLS.has('to-skill'), true);
   const skills = discoverAinvSkills(AINV_ROOT);
   const names = skills.map((s) => s.name);
   assert.ok(names.includes('roadmap'));
@@ -136,6 +137,7 @@ test('discoverAinvSkills excluye HOST_ONLY_SKILLS y checkHostPreflight valida el
   assert.ok(names.includes('registrar-nota'));
   assert.ok(names.includes('notas-a-tickets'));
   assert.equal(names.includes('init-ainv'), false);
+  assert.equal(names.includes('to-skill'), false);
 
   await withTempDir((homeDir) => {
     const broken = checkHostPreflight({ homeDir, ainvRoot: AINV_ROOT });
@@ -208,6 +210,7 @@ test('runInitAinv inicializa proyecto nuevo en modo copy y es idempotente', asyn
       );
     }
     assert.equal(fs.existsSync(path.join(projectDir, '.agents', 'skills', 'init-ainv')), false);
+    assert.equal(fs.existsSync(path.join(projectDir, '.agents', 'skills', 'to-skill')), false);
 
     assert.equal(createdLabels.length, CANONICAL_LABELS.length);
     assert.deepEqual(
