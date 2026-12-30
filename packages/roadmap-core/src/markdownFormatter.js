@@ -1,6 +1,6 @@
 'use strict';
 
-const { DEFAULT_CONFIG } = require('./treeModel');
+const { DEFAULT_CONFIG, matchesSearch } = require('./treeModel');
 
 /**
  * Sustituye placeholders ({number}, {title}, {url}) en una plantilla de comando.
@@ -22,6 +22,10 @@ function pluralize(count, singular, plural) {
 
 function escapeTableCell(value) {
     return String(value ?? '').replace(/\r?\n/g, ' ').replaceAll('|', '\\|').trim();
+}
+
+function milestoneTitleOf(issue) {
+    return issue && issue.milestone ? issue.milestone.title : '';
 }
 
 function formatBlocking(openBlocking) {
@@ -46,6 +50,30 @@ function formatReviewNoteDetail(meta) {
     return 'sin notas en checklist';
 }
 
+function formatSuggestedCommand(template, fallback, item, detailSuffix = '') {
+    const cmd = applyCommandTemplate(template, item.issue, fallback);
+    return `- \`${cmd}\` — ${item.issue.title}${detailSuffix}`;
+}
+
+function collectClosedIssues(model, searchText) {
+    if (!model || !(model.issueMap instanceof Map)) {
+        return [];
+    }
+    const metaMap = model.metaMap instanceof Map ? model.metaMap : new Map();
+    const closed = [];
+
+    for (const issue of model.issueMap.values()) {
+        if (!issue || issue.state === 'OPEN') continue;
+        const meta = metaMap.get(issue.number);
+        if (meta && meta.isReviewNotes) continue;
+        if (!matchesSearch(issue, searchText)) continue;
+        closed.push({ issue, meta: meta || { category: 'closed' } });
+    }
+
+    closed.sort((a, b) => a.issue.number - b.issue.number);
+    return closed;
+}
+
 function buildSummaryLine(summary) {
     const parts = [
         `${pluralize(summary.open, 'abierto', 'abiertos')} (${summary.closed}/${summary.total} cerrados)`,
@@ -64,23 +92,17 @@ function buildSuggestedCommands(frontier, humanGates, reviewNotes, triage, summa
     const suggestions = [];
 
     for (const item of frontier.slice(0, 5)) {
-        const cmd = applyCommandTemplate(
-            options.implementCommandTemplate,
-            item.issue,
-            DEFAULT_CONFIG.implementCommandTemplate
+        suggestions.push(
+            formatSuggestedCommand(options.implementCommandTemplate, DEFAULT_CONFIG.implementCommandTemplate, item)
         );
-        suggestions.push(`- \`${cmd}\` — ${item.issue.title}`);
     }
 
     for (const item of humanGates.slice(0, 3)) {
-        const cmd = applyCommandTemplate(
-            options.grillCommandTemplate,
-            item.issue,
-            DEFAULT_CONFIG.grillCommandTemplate
-        );
         const unblocks = formatBlocking(item.meta.openBlocking);
-        const unblocksSuffix = unblocks ? ` (${unblocks})` : '';
-        suggestions.push(`- \`${cmd}\` — ${item.issue.title}${unblocksSuffix}`);
+        const suffix = unblocks ? ` (${unblocks})` : '';
+        suggestions.push(
+            formatSuggestedCommand(options.grillCommandTemplate, DEFAULT_CONFIG.grillCommandTemplate, item, suffix)
+        );
     }
 
     const traysWithPending = reviewNotes.filter((item) => item.meta.checklistPending > 0);
@@ -102,12 +124,9 @@ function buildSuggestedCommands(frontier, humanGates, reviewNotes, triage, summa
     }
 
     for (const item of triage.slice(0, 3)) {
-        const cmd = applyCommandTemplate(
-            options.triageCommandTemplate,
-            item.issue,
-            DEFAULT_CONFIG.triageCommandTemplate
+        suggestions.push(
+            formatSuggestedCommand(options.triageCommandTemplate, DEFAULT_CONFIG.triageCommandTemplate, item)
         );
-        suggestions.push(`- \`${cmd}\` — ${item.issue.title}`);
     }
 
     return suggestions;
@@ -155,12 +174,11 @@ function formatRoadmapMarkdown(model, rawOptions = {}) {
         lines.push('- _(Sin tickets listos en la Frontera Activa)_');
     } else {
         for (const { issue, meta } of frontier) {
-            const msTitle = issue.milestone ? issue.milestone.title : '';
             const readyTag = meta.isReadyForAgent && options.readyForAgentLabel
                 ? `\`${options.readyForAgentLabel}\``
                 : '';
             lines.push(formatIssueLine(issue, [
-                msTitle,
+                milestoneTitleOf(issue),
                 readyTag,
                 formatChecklistProgress(meta),
                 formatBlocking(meta.openBlocking),
@@ -174,9 +192,8 @@ function formatRoadmapMarkdown(model, rawOptions = {}) {
         lines.push('- _(Ninguno)_');
     } else {
         for (const { issue, meta } of inProgress) {
-            const msTitle = issue.milestone ? issue.milestone.title : '';
             lines.push(formatIssueLine(issue, [
-                msTitle,
+                milestoneTitleOf(issue),
                 formatChecklistProgress(meta),
                 formatBlocking(meta.openBlocking),
             ]));
@@ -189,10 +206,9 @@ function formatRoadmapMarkdown(model, rawOptions = {}) {
         lines.push('- _(Ninguna)_');
     } else {
         for (const { issue, meta } of humanGates) {
-            const msTitle = issue.milestone ? issue.milestone.title : '';
             lines.push(formatIssueLine(issue, [
                 formatBlocking(meta.openBlocking),
-                msTitle,
+                milestoneTitleOf(issue),
                 formatChecklistProgress(meta),
             ]));
         }
@@ -203,12 +219,11 @@ function formatRoadmapMarkdown(model, rawOptions = {}) {
         lines.push('## Por Clasificar (Triage)');
         const triageSet = new Set(options.triageLabels || []);
         for (const { issue, meta } of triage) {
-            const msTitle = issue.milestone ? issue.milestone.title : '';
             const matchedLabels = (meta.labels || [])
                 .filter((lbl) => triageSet.has(lbl))
                 .map((lbl) => `\`${lbl}\``)
                 .join(', ');
-            lines.push(formatIssueLine(issue, [msTitle, matchedLabels]));
+            lines.push(formatIssueLine(issue, [milestoneTitleOf(issue), matchedLabels]));
         }
     }
 
@@ -219,6 +234,22 @@ function formatRoadmapMarkdown(model, rawOptions = {}) {
     } else {
         for (const { issue, meta } of reviewNotes) {
             lines.push(formatIssueLine(issue, [formatReviewNoteDetail(meta)]));
+        }
+    }
+
+    if (options.showClosed) {
+        const closedIssues = collectClosedIssues(model, options.searchText);
+        lines.push('');
+        lines.push('## Cerrados');
+        if (closedIssues.length === 0) {
+            lines.push('- _(Ninguno)_');
+        } else {
+            for (const { issue, meta } of closedIssues) {
+                const stateLabel = meta.category === 'closed-not-planned'
+                    ? 'Cerrado (no planeado)'
+                    : 'Completado';
+                lines.push(formatIssueLine(issue, [milestoneTitleOf(issue), stateLabel]));
+            }
         }
     }
 

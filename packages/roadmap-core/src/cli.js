@@ -29,7 +29,7 @@ const USAGE = [
 const VALUE_FLAGS = [
     { names: ['--cwd'], field: 'cwd', allowEmpty: false },
     { names: ['--repo'], field: 'repo', allowEmpty: false },
-    { names: ['--filter', '--search'], field: 'filter', allowEmpty: true },
+    { names: ['--filter'], field: 'filter', allowEmpty: true },
 ];
 
 function matchValueFlag(arg) {

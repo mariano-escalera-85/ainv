@@ -22,7 +22,6 @@ Consulta el estado del roadmap del **Proyecto** activo en modo solo lectura para
 
 ### 2. Entregar el resumen accionable para iOS y CLI
 
-- Presenta íntegra la salida Markdown compacta del CLI, conservando **Frontera Activa**, En Progreso, **Puertas Humanas**, **Bandejas de Notas**, **Progreso por Milestone** y **Próximos comandos sugeridos** con todos sus ítems y números `#N`.
-- Deja visibles los comandos listos para la siguiente acción (`/implement #N`, `/notas-a-tickets`, `/grill-with-docs #N`, `/triage #N`); cualquier mutación del tracker corresponde a esos skills o a `gh`.
+- Entrega íntegra la salida Markdown generada por el CLI, conservando todas sus secciones, ítems, números `#N` y próximos comandos sugeridos tal como los imprimió; cualquier mutación del tracker corresponde a esos comandos o a `gh`.
 
-**Criterio de cierre**: resumen completo entregado en formato compacto con próximos comandos accionables.
+**Criterio de cierre**: resumen completo del CLI entregado intacto con sus próximos comandos accionables.

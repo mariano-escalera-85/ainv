@@ -243,3 +243,64 @@ test('formatRoadmapMarkdown maneja secciones vacías, filtro activo, bandeja sin
     assert.match(customMd, /- `\/run-task #9` — Listo custom/);
     assert.match(customMd, /- `\/elevar-notas` — procesar 1 nota pendiente \(#8\)/);
 });
+
+test('formatRoadmapMarkdown incluye sección Cerrados solo cuando showClosed es true', () => {
+    const data = {
+        repository: { nameWithOwner: 'acme/closed-check' },
+        milestones: [{ number: 1, title: '01 · Base', state: 'CLOSED' }],
+        issues: [
+            {
+                number: 3,
+                title: 'Ticket completado',
+                state: 'CLOSED',
+                stateReason: 'COMPLETED',
+                milestone: { number: 1, title: '01 · Base' },
+                labels: [],
+                parentNumber: null,
+                blockedBy: [],
+                blocking: [],
+                body: '',
+            },
+            {
+                number: 4,
+                title: 'Ticket absorbido',
+                state: 'CLOSED',
+                stateReason: 'NOT_PLANNED',
+                milestone: null,
+                labels: [],
+                parentNumber: null,
+                blockedBy: [],
+                blocking: [],
+                body: '',
+            },
+            {
+                number: 1,
+                title: 'Bandeja cerrada',
+                state: 'CLOSED',
+                stateReason: 'COMPLETED',
+                milestone: null,
+                labels: [{ name: 'nota-revision' }],
+                parentNumber: null,
+                blockedBy: [],
+                blocking: [],
+                body: '',
+            },
+        ],
+    };
+
+    const hiddenModel = buildRoadmapModel(data, { showClosed: false, searchText: '' });
+    const hiddenMd = formatRoadmapMarkdown(hiddenModel, { showClosed: false, searchText: '' });
+    assert.equal(hiddenMd.includes('## Cerrados'), false);
+
+    const shownModel = buildRoadmapModel(data, { showClosed: true, searchText: '' });
+    const shownMd = formatRoadmapMarkdown(shownModel, { showClosed: true, searchText: '' });
+    assert.match(shownMd, /## Cerrados/);
+    assert.match(shownMd, /- \*\*#3\*\* Ticket completado — 01 · Base · Completado/);
+    assert.match(shownMd, /- \*\*#4\*\* Ticket absorbido — Cerrado \(no planeado\)/);
+    assert.equal(shownMd.includes('Bandeja cerrada'), false);
+
+    const filteredModel = buildRoadmapModel(data, { showClosed: true, searchText: '#3' });
+    const filteredMd = formatRoadmapMarkdown(filteredModel, { showClosed: true, searchText: '#3' });
+    assert.match(filteredMd, /- \*\*#3\*\* Ticket completado — 01 · Base · Completado/);
+    assert.equal(filteredMd.includes('#4'), false);
+});

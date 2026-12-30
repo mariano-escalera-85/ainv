@@ -55,7 +55,7 @@ test('parseCliArgs analiza flags soportados y rechaza desconocidos o incompletos
     );
 
     assert.deepEqual(
-        parseCliArgs(['--cwd=/tmp/other', '--repo', 'o/r', '--search', 'gate', '--help']),
+        parseCliArgs(['--cwd=/tmp/other', '--repo', 'o/r', '--filter=gate', '--help']),
         {
             help: true,
             cwd: '/tmp/other',
@@ -64,14 +64,6 @@ test('parseCliArgs analiza flags soportados y rechaza desconocidos o incompletos
             showClosed: undefined,
         }
     );
-
-    assert.deepEqual(parseCliArgs(['--search=needle']), {
-        help: false,
-        cwd: undefined,
-        repo: undefined,
-        filter: 'needle',
-        showClosed: undefined,
-    });
 
     assert.throws(() => parseCliArgs(['--unknown']), /Opción desconocida/);
     assert.throws(() => parseCliArgs(['posicional']), /Argumento no reconocido/);
@@ -177,6 +169,7 @@ test('runCli aplica .vscode/settings.json y genera salida Markdown determinista 
         assert.match(out, /^# Roadmap · acme\/from-settings/m);
         assert.match(out, /## Frontera Activa\n- \*\*#5\*\* Listo ahora/);
         assert.match(out, /## Puertas Humanas\n- \*\*#3\*\* Puerta custom — desbloquea #4/);
+        assert.match(out, /## Cerrados\n- \*\*#2\*\* Cerrado visible — 01 · Base · Completado/);
         assert.match(out, /\| 01 · Base \| 1\/4 \(25%\) \| 1 \| 1 \|/);
         assert.match(out, /- `\/impl #5` — Listo ahora/);
     });
@@ -327,6 +320,7 @@ test('runCli autodetecta repo cuando falta roadmap.repository y permite sobrescr
         assert.match(stdout3.toString(), /\*\*Filtro:\*\* `Antiguo`/);
         assert.match(stdout3.toString(), /01 · Done/);
         assert.equal(stdout3.toString().includes('Buscar auth'), false);
+        assert.match(stdout3.toString(), /## Cerrados\n- \*\*#1\*\* Antiguo cerrado — 01 · Done · Completado/);
     });
 });
 
