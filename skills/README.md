@@ -13,7 +13,7 @@ Colección de skills de `ainv` para agentes de ingeniería y productividad. Conv
 | [`wrap-up`](engineering/wrap-up/SKILL.md) | `engineering` | `/wrap-up` | Audita el cierre de la conversación (Git, tracker y tangentes), envía pendientes aprobados a la **Bandeja de Notas** y marca o archiva el hilo como finalizado. |
 | [`ship`](engineering/ship/SKILL.md) | `engineering` | `/ship [#N ... \| --all \| --milestone "<M>"]` | Publica los commits locales de uno o varios tickets (con filtro opcional por Milestone), verifica checks y `code-review` si faltan, cierra los issues y muestra la siguiente frontera desbloqueada. |
 | [`issue-grouping`](engineering/issue-grouping/SKILL.md) | `engineering` | Automático / `/issue-grouping [#spec]` | Agrupa tickets en Milestones ordenados por dominio y dependencias durante `/to-tickets` o sobre un backlog existente. |
-| [`registrar-nota`](engineering/registrar-nota/SKILL.md) | `engineering` | `/registrar-nota` | Registra un hallazgo o nota de revisión verificada en la bandeja persistente (`nota-revision`) sin interrumpir el análisis en curso. Protocolo compartido en [`PROTOCOL.md`](engineering/registrar-nota/PROTOCOL.md). |
+| [`tech-notes`](engineering/tech-notes/SKILL.md) | `engineering` | `/tech-notes` | Registra un hallazgo o nota de revisión verificada en la bandeja persistente (`nota-revision`) sin interrumpir el análisis en curso. Protocolo compartido en [`PROTOCOL.md`](engineering/tech-notes/PROTOCOL.md). |
 | [`notas-a-tickets`](engineering/notas-a-tickets/SKILL.md) | `engineering` | `/notas-a-tickets` | Agrupa notas pendientes de la bandeja (`nota-revision`), guía su refinamiento y las eleva a specs y tickets con `to-spec` → `to-tickets` + `issue-grouping`. |
 
 ## Sincronización e instalación

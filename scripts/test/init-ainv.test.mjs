@@ -136,7 +136,7 @@ test('discoverAinvSkills excluye HOST_ONLY_SKILLS y checkHostPreflight valida el
   assert.ok(names.includes('ship'));
   assert.ok(names.includes('wrap-up'));
   assert.ok(names.includes('issue-grouping'));
-  assert.ok(names.includes('registrar-nota'));
+  assert.ok(names.includes('tech-notes'));
   assert.ok(names.includes('notas-a-tickets'));
   assert.equal(names.includes('init-ainv'), false);
   assert.equal(names.includes('to-skill'), false);
@@ -204,8 +204,8 @@ test('runInitAinv inicializa proyecto nuevo en modo copy y es idempotente', asyn
       'wrap-up/SKILL.md',
       'issue-grouping/SKILL.md',
       'notas-a-tickets/SKILL.md',
-      'registrar-nota/SKILL.md',
-      'registrar-nota/PROTOCOL.md',
+      'tech-notes/SKILL.md',
+      'tech-notes/PROTOCOL.md',
     ]) {
       assert.equal(
         fs.existsSync(path.join(projectDir, '.agents', 'skills', expected)),
@@ -307,7 +307,7 @@ test('runInitAinv preserva archivos y skills preexistentes en proyecto legado y 
     );
     assert.equal(fs.existsSync(path.join(projectDir, 'docs', 'agents', 'triage-labels.md')), true);
     assert.equal(fs.existsSync(path.join(projectDir, '.agents', 'skills', 'roadmap', 'SKILL.md')), true);
-    assert.equal(fs.existsSync(path.join(projectDir, '.agents', 'skills', 'registrar-nota', 'PROTOCOL.md')), true);
+    assert.equal(fs.existsSync(path.join(projectDir, '.agents', 'skills', 'tech-notes', 'PROTOCOL.md')), true);
     assert.match(stdout.toString(), /\[preserve\] docs\/agents\/issue-tracker\.md/);
     assert.match(stdout.toString(), /\[preserve\] \.agents\/skills\/ship/);
 

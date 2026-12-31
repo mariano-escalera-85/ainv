@@ -164,8 +164,8 @@ export function detectProjectStack(projectDir) {
 export function renderIssueTrackerDoc({ repoSlug, skillsMode = 'copy' }) {
   const target = repoSlug || '<owner/repo>';
   const protocolPath = skillsMode === 'none'
-    ? '~/.agents/skills/registrar-nota/PROTOCOL.md'
-    : '.agents/skills/registrar-nota/PROTOCOL.md';
+    ? '~/.agents/skills/tech-notes/PROTOCOL.md'
+    : '.agents/skills/tech-notes/PROTOCOL.md';
 
   return `# Issue Tracker: GitHub Issues
 
@@ -217,7 +217,7 @@ Los specs, tickets, bugs y mejoras de este **Proyecto** viven como **GitHub Issu
 
 ## Bandeja de Notas de Revisión (\`nota-revision\`)
 
-Los hallazgos capturados durante exploración o análisis se almacenan en una **Bandeja de Notas** *append-only* gestionada por \`/registrar-nota\` y \`/notas-a-tickets\` siguiendo \`${protocolPath}\` (incluyendo fallback local offline).
+Los hallazgos capturados durante exploración o análisis se almacenan en una **Bandeja de Notas** *append-only* gestionada por \`/tech-notes\` y \`/notas-a-tickets\` siguiendo \`${protocolPath}\` (incluyendo fallback local offline).
 
 ## Referencias para Otros Skills
 
@@ -275,7 +275,7 @@ export function renderAgentsManagedBlock({
   skillsMode = 'copy',
   hasCodingStandards = false,
   checkCommands = [],
-  skillNames = ['roadmap', 'ship', 'issue-grouping', 'registrar-nota', 'notas-a-tickets'],
+  skillNames = ['roadmap', 'ship', 'issue-grouping', 'tech-notes', 'notas-a-tickets'],
 }) {
   const target = repoSlug || '<owner/repo>';
   const lines = [
