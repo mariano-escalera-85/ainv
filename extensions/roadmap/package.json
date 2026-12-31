@@ -24,6 +24,7 @@
   "activationEvents": [
     "onView:roadmap.frontier",
     "onView:roadmap.roadmap",
+    "onView:roadmap.integration",
     "onCommand:roadmap.refresh"
   ],
   "scripts": {
@@ -52,6 +53,11 @@
           "id": "roadmap.roadmap",
           "name": "Roadmap Jerárquico",
           "contextualTitle": "Roadmap Jerárquico"
+        },
+        {
+          "id": "roadmap.integration",
+          "name": "Línea de Integración",
+          "contextualTitle": "Línea de Integración"
         }
       ]
     },
@@ -140,14 +146,29 @@
         "command": "roadmap.toggleChecklistItem",
         "title": "Marcar / Desmarcar Checklist",
         "icon": "$(checklist)"
+      },
+      {
+        "command": "roadmap.openIntegrationPanel",
+        "title": "Abrir Línea de Integración",
+        "icon": "$(git-branch)"
+      },
+      {
+        "command": "roadmap.viewInIntegration",
+        "title": "Ver en Línea de Integración",
+        "icon": "$(git-branch)"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "roadmap.refresh",
-          "when": "view == roadmap.frontier || view == roadmap.roadmap",
+          "command": "roadmap.openIntegrationPanel",
+          "when": "view == roadmap.integration",
           "group": "navigation@1"
+        },
+        {
+          "command": "roadmap.refresh",
+          "when": "view == roadmap.frontier || view == roadmap.roadmap || view == roadmap.integration",
+          "group": "navigation@2"
         },
         {
           "command": "roadmap.filterByText",
@@ -195,6 +216,11 @@
           "command": "roadmap.openInBrowser",
           "when": "viewItem =~ /^issue/",
           "group": "1_open@2"
+        },
+        {
+          "command": "roadmap.viewInIntegration",
+          "when": "viewItem =~ /^issue/ || viewItem == milestoneNode",
+          "group": "1_open@3"
         },
         {
           "command": "roadmap.copyImplementCmd",
@@ -348,6 +374,17 @@
           "type": "string",
           "default": "nota-revision",
           "description": "Etiqueta que clasifica un issue abierto como Bandeja de Notas (excluida de Frontera Activa y Milestones)."
+        },
+        "roadmap.baseBranch": {
+          "type": "string",
+          "default": "",
+          "description": "Rama base para la Línea de Integración (ej. main). Déjalo vacío para autodetectarla."
+        },
+        "roadmap.integrationMaxCommits": {
+          "type": "number",
+          "default": 100,
+          "minimum": 1,
+          "description": "Cantidad máxima de commits recientes cargados en la Línea de Integración."
         }
       }
     }
