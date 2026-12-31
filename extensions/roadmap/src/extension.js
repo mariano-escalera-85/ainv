@@ -2,8 +2,26 @@
 
 const vscode = require('vscode');
 const gh = require('./githubClient');
-const { buildRoadmapModel, DEFAULT_CONFIG, applyCommandTemplate } = require('./loadRoadmapCore');
+const {
+    buildRoadmapModel,
+    buildIntegrationModel,
+    buildComparisonModel,
+    readGitState,
+    readGitDiffBetween,
+    readGitFileAtRef,
+    DEFAULT_CONFIG,
+    applyCommandTemplate,
+} = require('./loadRoadmapCore');
 const { FrontierTreeProvider, RoadmapTreeProvider } = require('./treeProviders');
+const { IntegrationTreeProvider } = require('./integrationTree');
+const { IntegrationPanelManager } = require('./integrationPanel');
+const { resolveDefaultComparePair, resolveCompareRequest } = require('./integrationCompare');
+const {
+    GIT_SCHEME,
+    normalizeVirtualFilePath,
+    formatGitVirtualUriString,
+    createGitContentProvider,
+} = require('./gitContentProvider');
 const { IssuePreviewManager } = require('./issuePreview');
 const { createRefreshScheduler } = require('./refreshScheduler');
 
@@ -15,10 +33,22 @@ function getWorkspaceCwd() {
     return process.cwd();
 }
 
+function normalizeMaxCommits(value) {
+    const num = Number(value);
+    if (Number.isInteger(num) && num >= 1) {
+        return num;
+    }
+    return DEFAULT_CONFIG.integrationMaxCommits;
+}
+
 function getConfig() {
     const cfg = vscode.workspace.getConfiguration('roadmap');
     return {
         repository: (cfg.get('repository') || '').trim(),
+        baseBranch: String(cfg.get('baseBranch', DEFAULT_CONFIG.baseBranch) || '').trim(),
+        integrationMaxCommits: normalizeMaxCommits(
+            cfg.get('integrationMaxCommits', DEFAULT_CONFIG.integrationMaxCommits)
+        ),
         showChecklists: cfg.get('showChecklists', DEFAULT_CONFIG.showChecklists),
         autoRefreshMinutes: Number(cfg.get('autoRefreshMinutes', 5)),
         refreshOnWindowFocus: cfg.get('refreshOnWindowFocus', true),
@@ -47,6 +77,64 @@ function resolveIssueFromArg(arg, state) {
     return null;
 }
 
+function resolveIntegrationFilter(arg) {
+    if (!arg) {
+        return { milestone: '', issueNumber: null, onlyPending: false };
+    }
+    if (typeof arg === 'number') {
+        return { milestone: '', issueNumber: arg, onlyPending: false };
+    }
+    if (arg.kind === 'milestone' && arg.milestone) {
+        return {
+            milestone: arg.milestone.title || '',
+            issueNumber: null,
+            onlyPending: false,
+        };
+    }
+    if (arg.issue && typeof arg.issue.number === 'number') {
+        return {
+            milestone: '',
+            issueNumber: arg.issue.number,
+            onlyPending: false,
+        };
+    }
+    if (typeof arg.issueNumber === 'number') {
+        return {
+            milestone: arg.milestone && typeof arg.milestone === 'string' ? arg.milestone : '',
+            issueNumber: arg.issueNumber,
+            onlyPending: Boolean(arg.onlyPending),
+        };
+    }
+    return {
+        milestone: typeof arg.milestone === 'string'
+            ? arg.milestone
+            : (arg.milestone && arg.milestone.title ? arg.milestone.title : ''),
+        issueNumber: null,
+        onlyPending: Boolean(arg.onlyPending),
+    };
+}
+
+function formatIntegrationPulseDescription(state) {
+    const model = state.integrationModel;
+    if (model && model.summary && (model.summary.currentBranch || model.summary.baseRef)) {
+        const s = model.summary;
+        const parts = [s.currentBranch || 'HEAD'];
+        if (s.aheadCount > 0) parts.push(`↑${s.aheadCount}`);
+        if (s.behindCount > 0) parts.push(`↓${s.behindCount}`);
+        if (s.aheadCount === 0 && s.behindCount === 0 && s.baseRef) parts.push('al día');
+        if (s.dirty && s.workingTreeCount > 0) parts.push(`${s.workingTreeCount} mod.`);
+        if (s.pendingShipTickets.length > 0) parts.push(`${s.pendingShipTickets.length} pend.`);
+        return parts.join(' · ');
+    }
+    if (state.integrationError) {
+        return 'Git no disponible';
+    }
+    if (state.gitState && !state.gitState.isGitRepo) {
+        return 'Sin repo Git';
+    }
+    return '';
+}
+
 function activate(context) {
     const state = {
         rawData: null,
@@ -54,6 +142,20 @@ function activate(context) {
         repo: null,
         loading: false,
         error: null,
+        gitState: null,
+        gitLoading: false,
+        integrationModel: null,
+        integrationError: null,
+        integrationMaxCommits: null,
+        integrationFilter: { milestone: '', issueNumber: null, onlyPending: false },
+        compare: {
+            refA: '',
+            refB: '',
+            useWorkingTree: false,
+            model: null,
+            loading: false,
+            error: null,
+        },
         showClosed: context.workspaceState.get('roadmap.showClosed', vscode.workspace.getConfiguration('roadmap').get('showClosed', false)),
         searchText: context.workspaceState.get('roadmap.searchText', ''),
         showChecklists: getConfig().showChecklists,
@@ -61,6 +163,7 @@ function activate(context) {
 
     const frontierProvider = new FrontierTreeProvider(() => state);
     const roadmapProvider = new RoadmapTreeProvider(() => state);
+    const integrationProvider = new IntegrationTreeProvider(() => state);
 
     const frontierView = vscode.window.createTreeView('roadmap.frontier', {
         treeDataProvider: frontierProvider,
@@ -68,6 +171,10 @@ function activate(context) {
     });
     const roadmapView = vscode.window.createTreeView('roadmap.roadmap', {
         treeDataProvider: roadmapProvider,
+        showCollapseAll: true,
+    });
+    const integrationView = vscode.window.createTreeView('roadmap.integration', {
+        treeDataProvider: integrationProvider,
         showCollapseAll: true,
     });
 
@@ -82,6 +189,182 @@ function activate(context) {
                 ? `Filtro: "${state.searchText}"`
                 : `${s.closed}/${s.total} cerrados`;
         }
+        integrationView.description = formatIntegrationPulseDescription(state);
+    };
+
+    let integrationPanelManager = null;
+    let compareSeq = 0;
+
+    const refreshCompare = async ({ refA, refB, useDefault = false, fallbackToDefault = false } = {}) => {
+        const seq = ++compareSeq;
+        if (!state.integrationModel || !state.gitState || !state.gitState.isGitRepo) {
+            state.compare = {
+                refA: '',
+                refB: '',
+                useWorkingTree: false,
+                model: null,
+                loading: false,
+                error: null,
+            };
+            if (integrationPanelManager) integrationPanelManager.refresh();
+            return;
+        }
+
+        let pair;
+        if (refA !== undefined || refB !== undefined) {
+            pair = { refA, refB };
+        } else if (!useDefault && state.compare.refA && state.compare.refB) {
+            pair = { refA: state.compare.refA, refB: state.compare.refB };
+        } else {
+            pair = resolveDefaultComparePair(state.integrationModel);
+        }
+
+        if (!pair) {
+            state.compare = {
+                refA: '',
+                refB: '',
+                useWorkingTree: false,
+                model: null,
+                loading: false,
+                error: null,
+            };
+            if (integrationPanelManager) integrationPanelManager.refresh();
+            return;
+        }
+
+        let resolved = resolveCompareRequest(state.integrationModel, pair);
+        if (!resolved.ok && fallbackToDefault) {
+            const defPair = resolveDefaultComparePair(state.integrationModel);
+            if (defPair) {
+                resolved = resolveCompareRequest(state.integrationModel, defPair);
+            }
+        }
+
+        if (!resolved.ok) {
+            state.compare = {
+                refA: resolved.refA,
+                refB: resolved.refB,
+                useWorkingTree: resolved.useWorkingTree,
+                model: null,
+                loading: false,
+                error: resolved.error,
+            };
+            if (integrationPanelManager) integrationPanelManager.refresh();
+            return;
+        }
+
+        state.compare = {
+            ...state.compare,
+            refA: resolved.refA,
+            refB: resolved.refB,
+            useWorkingTree: resolved.useWorkingTree,
+            loading: true,
+            error: null,
+        };
+        if (integrationPanelManager) integrationPanelManager.refresh();
+
+        try {
+            const cwd = state.gitState.repoRoot || getWorkspaceCwd();
+            const diffResult = await readGitDiffBetween({
+                cwd,
+                refA: resolved.gitRefA,
+                refB: resolved.gitRefB,
+                useWorkingTree: resolved.useWorkingTree,
+            });
+            if (seq !== compareSeq) return;
+            const model = buildComparisonModel({
+                diffResult,
+                roadmapModel: state.model,
+            });
+            state.compare = {
+                refA: resolved.refA,
+                refB: resolved.refB,
+                useWorkingTree: resolved.useWorkingTree,
+                model,
+                loading: false,
+                error: null,
+            };
+        } catch (err) {
+            if (seq !== compareSeq) return;
+            state.compare = {
+                refA: resolved.refA,
+                refB: resolved.refB,
+                useWorkingTree: resolved.useWorkingTree,
+                model: null,
+                loading: false,
+                error: err.message || String(err),
+            };
+        }
+        if (integrationPanelManager) integrationPanelManager.refresh();
+    };
+
+    const openCompareDiff = async (msg) => {
+        if (!state.gitState || !state.gitState.isGitRepo) return;
+        const resolved = resolveCompareRequest(state.integrationModel, {
+            refA: msg.refA,
+            refB: msg.refB,
+        });
+        if (!resolved.ok) {
+            vscode.window.showErrorMessage(`Roadmap (diff): ${resolved.error}`);
+            return;
+        }
+        let cleanPath;
+        try {
+            cleanPath = normalizeVirtualFilePath(msg.filePath);
+        } catch (err) {
+            vscode.window.showErrorMessage(`Roadmap (diff): ${err.message || err}`);
+            return;
+        }
+
+        const repoRoot = state.gitState.repoRoot || getWorkspaceCwd();
+        const leftUri = vscode.Uri.parse(formatGitVirtualUriString({
+            ref: resolved.gitRefA,
+            filePath: cleanPath,
+            repoRoot,
+        }));
+
+        let rightUri;
+        if (resolved.useWorkingTree) {
+            if (msg.status === 'D') {
+                const encodedDisplay = cleanPath.split('/').map(encodeURIComponent).join('/');
+                rightUri = vscode.Uri.parse(
+                    `${GIT_SCHEME}:/${encodedDisplay}?empty=1&path=${encodeURIComponent(cleanPath)}`
+                );
+            } else {
+                rightUri = vscode.Uri.parse(formatGitVirtualUriString({
+                    ref: 'working-tree',
+                    filePath: cleanPath,
+                    repoRoot,
+                }));
+            }
+        } else {
+            rightUri = vscode.Uri.parse(formatGitVirtualUriString({
+                ref: resolved.gitRefB,
+                filePath: cleanPath,
+                repoRoot,
+            }));
+        }
+
+        const title = `${cleanPath} (${resolved.refA} ↔ ${resolved.useWorkingTree ? 'working-tree' : resolved.refB})`;
+        await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, title);
+    };
+
+    const rebuildIntegrationModel = () => {
+        if (state.gitState) {
+            state.integrationModel = buildIntegrationModel({
+                gitState: state.gitState,
+                roadmapModel: state.model,
+                config: getConfig(),
+            });
+        }
+        updateContextKeys();
+        integrationProvider.refresh();
+        if (integrationPanelManager) {
+            integrationPanelManager.refresh();
+            if (integrationPanelManager.panel && state.gitState && state.gitState.isGitRepo) {
+                refreshCompare({ fallbackToDefault: true });
+            }
+        }
     };
 
     const rebuildModel = () => {
@@ -94,9 +377,49 @@ function activate(context) {
                 searchText: state.searchText,
             });
         }
-        updateContextKeys();
+        rebuildIntegrationModel();
         frontierProvider.refresh();
         roadmapProvider.refresh();
+    };
+
+    let gitRefreshQueued = false;
+    const refreshGit = async ({ silent = true } = {}) => {
+        if (state.gitLoading) {
+            gitRefreshQueued = true;
+            return;
+        }
+        state.gitLoading = true;
+        if (!state.integrationModel) {
+            integrationProvider.refresh();
+        }
+        try {
+            const cwd = getWorkspaceCwd();
+            const cfg = getConfig();
+            const maxCommits = state.integrationMaxCommits || cfg.integrationMaxCommits;
+            state.gitState = await readGitState({
+                cwd,
+                baseBranch: cfg.baseBranch,
+                maxCommits,
+            });
+            state.integrationError = null;
+            rebuildIntegrationModel();
+        } catch (err) {
+            state.integrationError = err.message || String(err);
+            updateContextKeys();
+            integrationProvider.refresh();
+            if (integrationPanelManager) {
+                integrationPanelManager.refresh();
+            }
+            if (!silent) {
+                vscode.window.showErrorMessage(`Roadmap (Git): ${state.integrationError}`);
+            }
+        } finally {
+            state.gitLoading = false;
+            if (gitRefreshQueued) {
+                gitRefreshQueued = false;
+                refreshGit({ silent: true });
+            }
+        }
     };
 
     const ensureRepo = async () => {
@@ -113,6 +436,9 @@ function activate(context) {
     };
 
     const refresh = async ({ silent = false } = {}) => {
+        // Refresco Git local en paralelo, no bloquea ni depende de GitHub.
+        refreshGit({ silent: true });
+
         if (state.loading) return;
         state.loading = true;
         state.error = null;
@@ -328,10 +654,67 @@ function activate(context) {
         },
     });
 
+    integrationPanelManager = new IntegrationPanelManager({
+        getState: () => state,
+        setFilter: (filter) => {
+            state.integrationFilter = resolveIntegrationFilter(filter);
+        },
+        onMessage: async (msg) => {
+            if (!msg || !msg.action) return;
+            if (msg.action === 'openIssue' && msg.number) {
+                await previewManager.show(Number(msg.number));
+            } else if (msg.action === 'filterChange') {
+                state.integrationFilter = resolveIntegrationFilter(msg.filter);
+                integrationPanelManager.refresh();
+            } else if (msg.action === 'loadMore') {
+                state.integrationMaxCommits = (state.integrationMaxCommits || getConfig().integrationMaxCommits) + 100;
+                await refreshGit({ silent: false });
+            } else if (msg.action === 'refresh') {
+                await refreshGit({ silent: true });
+                integrationPanelManager.refresh();
+            } else if (msg.action === 'compare') {
+                await refreshCompare({ refA: msg.refA, refB: msg.refB });
+            } else if (msg.action === 'swapCompare') {
+                const nextA = msg.refB !== undefined ? msg.refB : state.compare.refB;
+                const nextB = msg.refA !== undefined ? msg.refA : state.compare.refA;
+                await refreshCompare({ refA: nextA, refB: nextB });
+            } else if (msg.action === 'openDiff') {
+                await openCompareDiff(msg);
+            }
+        },
+    });
+
+    const openIntegrationWithFilter = async (filter) => {
+        const opts = filter ? { filter } : {};
+        await integrationPanelManager.show(opts);
+        if (!state.gitState && !state.gitLoading) {
+            await refreshGit({ silent: true });
+        } else if (state.integrationModel && !state.compare.loading) {
+            await refreshCompare({ fallbackToDefault: true });
+        }
+    };
+
+    const gitContentProviderDisposable = vscode.workspace.registerTextDocumentContentProvider(
+        GIT_SCHEME,
+        createGitContentProvider(readGitFileAtRef)
+    );
+
     context.subscriptions.push(
+        gitContentProviderDisposable,
         frontierView,
         roadmapView,
+        integrationView,
         previewManager,
+        integrationPanelManager,
+        vscode.commands.registerCommand('roadmap.openIntegrationPanel', async (filterArg) => {
+            const filter = filterArg && typeof filterArg === 'object'
+                ? resolveIntegrationFilter(filterArg)
+                : null;
+            await openIntegrationWithFilter(filter);
+        }),
+        vscode.commands.registerCommand('roadmap.viewInIntegration', async (arg) => {
+            await openIntegrationWithFilter(resolveIntegrationFilter(arg));
+        }),
         vscode.commands.registerCommand('roadmap.refresh', () => refresh()),
         vscode.commands.registerCommand('roadmap.toggleClosed', async () => {
             state.showClosed = !state.showClosed;
@@ -422,28 +805,55 @@ function activate(context) {
     });
 
     let gitWatchers = [];
+    let gitRefreshDebounceTimer = null;
     const disposeGitWatchers = () => {
+        if (gitRefreshDebounceTimer) {
+            clearTimeout(gitRefreshDebounceTimer);
+            gitRefreshDebounceTimer = null;
+        }
         for (const w of gitWatchers) {
             w.dispose();
         }
         gitWatchers = [];
     };
 
+    const scheduleLocalGitRefresh = () => {
+        if (gitRefreshDebounceTimer) {
+            clearTimeout(gitRefreshDebounceTimer);
+        }
+        gitRefreshDebounceTimer = setTimeout(() => {
+            gitRefreshDebounceTimer = null;
+            refreshGit({ silent: true });
+        }, 400);
+    };
+
     const setupGitWatchers = () => {
         disposeGitWatchers();
         if (!getConfig().refreshOnGitChange) return;
         const folders = vscode.workspace.workspaceFolders || [];
-        const onGitEvent = () => {
+        const onGitHeadEvent = () => {
             if (getConfig().refreshOnGitChange) {
+                scheduleLocalGitRefresh();
                 scheduler.requestRefresh({ reason: 'git', debounceMs: 1500 });
             }
         };
+        const onGitIndexEvent = () => {
+            if (getConfig().refreshOnGitChange) {
+                scheduleLocalGitRefresh();
+            }
+        };
         for (const folder of folders) {
-            const pattern = new vscode.RelativePattern(folder, '.git/{HEAD,logs/HEAD,FETCH_HEAD}');
-            const watcher = vscode.workspace.createFileSystemWatcher(pattern, false, false, true);
-            watcher.onDidChange(onGitEvent);
-            watcher.onDidCreate(onGitEvent);
-            gitWatchers.push(watcher);
+            const headPattern = new vscode.RelativePattern(folder, '.git/{HEAD,logs/HEAD,FETCH_HEAD}');
+            const headWatcher = vscode.workspace.createFileSystemWatcher(headPattern, false, false, true);
+            headWatcher.onDidChange(onGitHeadEvent);
+            headWatcher.onDidCreate(onGitHeadEvent);
+            gitWatchers.push(headWatcher);
+
+            const indexPattern = new vscode.RelativePattern(folder, '.git/index');
+            const indexWatcher = vscode.workspace.createFileSystemWatcher(indexPattern, false, false, true);
+            indexWatcher.onDidChange(onGitIndexEvent);
+            indexWatcher.onDidCreate(onGitIndexEvent);
+            gitWatchers.push(indexWatcher);
         }
     };
 
@@ -476,6 +886,12 @@ function activate(context) {
         vscode.workspace.onDidChangeConfiguration((e) => {
             if (e.affectsConfiguration('roadmap')) {
                 rebuildModel();
+                if (
+                    e.affectsConfiguration('roadmap.baseBranch')
+                    || e.affectsConfiguration('roadmap.integrationMaxCommits')
+                ) {
+                    refreshGit({ silent: true });
+                }
                 setupTimer();
                 setupGitWatchers();
             }
