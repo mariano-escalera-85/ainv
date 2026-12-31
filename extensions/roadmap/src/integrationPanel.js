@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { escapeHtml } = require('./markdownRenderer');
 const { statusLabelForCategory } = require('./issuePresentation');
 const { assignBranchLanes, renderIntegrationSvg, DEFAULT_ROW_HEIGHT } = require('./integrationGraph');
+const { buildCompareSectionHtml } = require('./integrationCompare');
 
 function generateNonce() {
     return crypto.randomBytes(16).toString('base64');
@@ -289,6 +290,21 @@ function buildIntegrationPanelHtml({ integrationModel = null, filter = {}, state
                 + `</div>`;
         }
     }
+
+    const compareState = safeState.compare && typeof safeState.compare === 'object'
+        ? safeState.compare
+        : {};
+    const compareSectionHtml = (!isLoading && !fatalError && !nonGit)
+        ? buildCompareSectionHtml({
+            compareModel: compareState.model || null,
+            refs: integrationModel && Array.isArray(integrationModel.refs) ? integrationModel.refs : [],
+            refA: compareState.refA || '',
+            refB: compareState.refB || '',
+            useWorkingTree: Boolean(compareState.useWorkingTree),
+            error: compareState.error || null,
+            loading: Boolean(compareState.loading),
+        })
+        : '';
 
     const totalCommits = summary ? (summary.totalCommits || 0) : 0;
     const maxCommits = summary ? (summary.maxCommits || 100) : 100;
@@ -597,6 +613,155 @@ function buildIntegrationPanelHtml({ integrationModel = null, filter = {}, state
         border-top: 1px solid var(--ig-border);
     }
     .footer-info { font-size: 12px; color: var(--ig-muted); }
+
+    .compare-section {
+        margin-top: 18px;
+        padding: 14px;
+        border: 1px solid var(--ig-border);
+        border-radius: 8px;
+        background: var(--ig-surface);
+    }
+    .compare-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--ig-border);
+    }
+    .compare-title { margin: 0; font-size: 14px; font-weight: 600; }
+    .compare-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+    .compare-field {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        color: var(--ig-muted);
+    }
+    .compare-field select {
+        max-width: 240px;
+        background: var(--ig-input-bg);
+        color: var(--ig-input-fg);
+        border: 1px solid var(--ig-input-border);
+        border-radius: 5px;
+        padding: 4px 8px;
+        font-size: 12px;
+    }
+    .compare-summary {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 10px 0;
+    }
+    .compare-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 14px;
+        margin-top: 6px;
+    }
+    .compare-subtitle {
+        margin: 0 0 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ig-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    .compare-group {
+        margin-bottom: 10px;
+        padding: 8px 10px;
+        border: 1px solid var(--ig-border);
+        border-radius: 6px;
+        background: var(--ig-bg);
+    }
+    .compare-group-header {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+    .compare-group-title { min-width: 0; }
+    .compare-group-count {
+        margin-left: auto;
+        font-size: 11px;
+        font-weight: 500;
+        color: var(--ig-muted);
+    }
+    .compare-commit-list, .compare-file-list {
+        list-style: none;
+        margin: 6px 0 0;
+        padding: 0;
+    }
+    .compare-commit {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        padding: 2px 0;
+        font-size: 12px;
+        color: var(--ig-muted);
+    }
+    .compare-commit .sha-chip { margin-left: 0; flex-shrink: 0; }
+    .compare-commit-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .compare-file-btn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        text-align: left;
+        background: var(--ig-bg);
+        color: var(--ig-fg);
+        border: 1px solid var(--ig-border);
+        border-radius: 5px;
+        padding: 5px 8px;
+        margin-bottom: 5px;
+        cursor: pointer;
+        font-size: 12px;
+    }
+    .compare-file-btn:hover { background: var(--ig-surface-hover); border-color: var(--ig-accent); }
+    .compare-file-path {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-family: var(--vscode-editor-font-family, ui-monospace, monospace);
+        font-size: 11.5px;
+    }
+    .compare-file-stats { display: inline-flex; gap: 6px; flex-shrink: 0; font-size: 11.5px; font-weight: 600; }
+    .diff-status {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        font-size: 10.5px;
+        font-weight: 700;
+        border: 1px solid var(--ig-border);
+        flex-shrink: 0;
+    }
+    .diff-status-a { color: var(--ig-lane-0); border-color: var(--ig-lane-0); }
+    .diff-status-m { color: var(--ig-lane-4); border-color: var(--ig-lane-4); }
+    .diff-status-d { color: var(--ig-lane-5); border-color: var(--ig-lane-5); }
+    .diff-status-r { color: var(--ig-lane-1); border-color: var(--ig-lane-1); }
+    .diff-stat-add { color: var(--ig-lane-0); }
+    .diff-stat-del { color: var(--ig-lane-5); }
+    .diff-stat-bin { color: var(--ig-muted); font-style: italic; }
+    .compare-state {
+        padding: 14px 8px 4px;
+        font-size: 12px;
+        color: var(--ig-muted);
+    }
+    .compare-state.is-error { color: var(--ig-lane-5); }
+    .compare-muted { margin: 0; font-size: 12px; color: var(--ig-muted); }
 </style>
 </head>
 <body>
@@ -624,6 +789,7 @@ function buildIntegrationPanelHtml({ integrationModel = null, filter = {}, state
 
     ${staleBannerHtml}
     <main>${bodyContentHtml}</main>
+    ${compareSectionHtml}
     ${footerHtml}
 </div>
 
@@ -632,6 +798,8 @@ function buildIntegrationPanelHtml({ integrationModel = null, filter = {}, state
     const milestoneSelect = document.getElementById('milestoneFilter');
     const issueInput = document.getElementById('issueFilter');
     const pendingCheck = document.getElementById('pendingFilter');
+    const compareRefASelect = document.getElementById('compareRefA');
+    const compareRefBSelect = document.getElementById('compareRefB');
 
     function emitFilter() {
         const rawIssue = issueInput ? issueInput.value.trim().replace(/^#/, '') : '';
@@ -646,8 +814,18 @@ function buildIntegrationPanelHtml({ integrationModel = null, filter = {}, state
         });
     }
 
+    function emitCompare(action) {
+        vscode.postMessage({
+            action: action || 'compare',
+            refA: compareRefASelect ? compareRefASelect.value : '',
+            refB: compareRefBSelect ? compareRefBSelect.value : '',
+        });
+    }
+
     if (milestoneSelect) milestoneSelect.addEventListener('change', emitFilter);
     if (pendingCheck) pendingCheck.addEventListener('change', emitFilter);
+    if (compareRefASelect) compareRefASelect.addEventListener('change', () => emitCompare('compare'));
+    if (compareRefBSelect) compareRefBSelect.addEventListener('change', () => emitCompare('compare'));
     if (issueInput) {
         issueInput.addEventListener('change', emitFilter);
         issueInput.addEventListener('keydown', (ev) => {
@@ -671,6 +849,19 @@ function buildIntegrationPanelHtml({ integrationModel = null, filter = {}, state
             vscode.postMessage({ action: 'loadMore' });
         } else if (action === 'refresh') {
             vscode.postMessage({ action: 'refresh' });
+        } else if (action === 'compare') {
+            emitCompare('compare');
+        } else if (action === 'swapCompare') {
+            emitCompare('swapCompare');
+        } else if (action === 'openDiff') {
+            vscode.postMessage({
+                action: 'openDiff',
+                filePath: target.dataset.path || '',
+                status: target.dataset.status || 'M',
+                refA: target.dataset.refA || '',
+                refB: target.dataset.refB || '',
+                useWorkingTree: target.dataset.useWt === 'true',
+            });
         } else if (action === 'clearFilters') {
             vscode.postMessage({
                 action: 'filterChange',
