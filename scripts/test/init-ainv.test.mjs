@@ -132,6 +132,7 @@ test('discoverAinvSkills excluye HOST_ONLY_SKILLS y checkHostPreflight valida el
   const skills = discoverAinvSkills(AINV_ROOT);
   const names = skills.map((s) => s.name);
   assert.ok(names.includes('roadmap'));
+  assert.ok(names.includes('accomplish-milestone'));
   assert.ok(names.includes('ship'));
   assert.ok(names.includes('wrap-up'));
   assert.ok(names.includes('issue-grouping'));
@@ -198,6 +199,7 @@ test('runInitAinv inicializa proyecto nuevo en modo copy y es idempotente', asyn
 
     for (const expected of [
       'roadmap/SKILL.md',
+      'accomplish-milestone/SKILL.md',
       'ship/SKILL.md',
       'wrap-up/SKILL.md',
       'issue-grouping/SKILL.md',
