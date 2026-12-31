@@ -114,12 +114,12 @@ test('renderizadores de documentos usan repoSlug y vocabulario canónico sin nom
   const tracker = renderIssueTrackerDoc({ repoSlug: 'acme/demo-app' });
   assert.match(tracker, /acme\/demo-app/);
   assert.match(tracker, /PRs as a request surface: no/);
-  assert.match(tracker, /\.agents\/skills\/tech-notes\/PROTOCOL\.md/);
+  assert.match(tracker, /\.agents\/skills\/take-notes\/PROTOCOL\.md/);
 
   const trackerNone = renderIssueTrackerDoc({ repoSlug: 'acme/demo-app', skillsMode: 'none' });
-  assert.match(trackerNone, /~\/\.agents\/skills\/tech-notes\/PROTOCOL\.md/);
-  assert.equal(trackerNone.includes('.agents/skills/tech-notes/PROTOCOL.md'), true);
-  assert.equal(trackerNone.includes('siguiendo `.agents/skills/tech-notes/PROTOCOL.md`'), false);
+  assert.match(trackerNone, /~\/\.agents\/skills\/take-notes\/PROTOCOL\.md/);
+  assert.equal(trackerNone.includes('.agents/skills/take-notes/PROTOCOL.md'), true);
+  assert.equal(trackerNone.includes('siguiendo `.agents/skills/take-notes/PROTOCOL.md`'), false);
 
   const labelsDoc = renderTriageLabelsDoc();
   for (const label of CANONICAL_LABELS) {

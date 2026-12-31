@@ -55,7 +55,7 @@ Los specs, tickets, bugs y mejoras de **`ainv`** viven como **GitHub Issues** en
 
 ## Bandeja de Notas de Revisión (`nota-revision`)
 
-Los hallazgos capturados durante exploración o análisis se almacenan en una bandeja persistente *append-only* gestionada por `/tech-notes` y `/notas-a-tickets` siguiendo [skills/engineering/tech-notes/PROTOCOL.md](../../skills/engineering/tech-notes/PROTOCOL.md) (incluyendo el fallback local offline).
+Los hallazgos capturados durante exploración o análisis se almacenan en una bandeja persistente *append-only* gestionada por `/take-notes` y `/notas-a-tickets` siguiendo [skills/engineering/take-notes/PROTOCOL.md](../../skills/engineering/take-notes/PROTOCOL.md) (incluyendo el fallback local offline).
 
 ## Referencias para Otros Skills
 

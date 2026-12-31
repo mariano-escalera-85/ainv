@@ -1,6 +1,6 @@
 # Protocolo de bandeja `nota-revision`
 
-Fuente única del almacén persistente *append-only* usado por `/tech-notes`, `/notas-a-tickets` y `/wrap-up` en cualquier repositorio.
+Fuente única del almacén persistente *append-only* usado por `/take-notes`, `/notas-a-tickets` y `/wrap-up` en cualquier repositorio.
 
 ## Etiqueta
 

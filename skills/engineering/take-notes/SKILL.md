@@ -1,5 +1,5 @@
 ---
-name: tech-notes
+name: take-notes
 description: "Registra un hallazgo o nota de revisión verificada en la bandeja persistente (nota-revision) sin interrumpir el análisis en curso."
 disable-model-invocation: true
 ---

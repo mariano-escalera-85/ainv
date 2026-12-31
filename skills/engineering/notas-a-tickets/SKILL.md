@@ -11,7 +11,7 @@ Transforma las notas acumuladas en la bandeja `nota-revision` en specs y tickets
 ### 1. Cargar notas pendientes y contexto del repo
 
 - Lee `docs/agents/issue-tracker.md` y `docs/agents/triage-labels.md` si existen, y confirma el repositorio objetivo con `gh repo view --json nameWithOwner`.
-- Consulta la bandeja abierta siguiendo [`../tech-notes/PROTOCOL.md`](../tech-notes/PROTOCOL.md):
+- Consulta la bandeja abierta siguiendo [`../take-notes/PROTOCOL.md`](../take-notes/PROTOCOL.md):
   - Si hay más de una bandeja abierta `nota-revision`, lístalas y pide al usuario elegir cuál procesar.
   - Si se usa el fallback local `.agents/notas-revision.md`, léelo con la misma estructura.
 - Filtra únicamente las notas con ítem `- [ ]` pendiente. Si no hay notas pendientes, informa y detente.
@@ -47,7 +47,7 @@ Transforma las notas acumuladas en la bandeja `nota-revision` en specs y tickets
 
 ### 5. Tachar notas y cerrar la bandeja
 
-- Actualiza la checklist siguiendo [`../tech-notes/PROTOCOL.md`](../tech-notes/PROTOCOL.md):
+- Actualiza la checklist siguiendo [`../take-notes/PROTOCOL.md`](../take-notes/PROTOCOL.md):
   - `- [x] [N-XX] <Título breve> ([nota](<url-comentario>)) → #AA, #BB` para notas elevadas.
   - `- [x] [N-XX] <Título breve> ([nota](<url-comentario>)) → descartada (<motivo>)` para notas obsoletas o descartadas.
 - Si no quedan ítems `- [ ]`, publica un comentario resumen final y cierra la bandeja como completada (`--reason completed`). En el fallback local, deja constancia del cierre al inicio del archivo.
