@@ -119,6 +119,67 @@ test('resolveDefaultComparePair usa HEAD..working-tree cuando dirty y aheadCount
     });
 });
 
+test('resolveDefaultComparePair usa la última etapa con baseSha != headSha cuando está limpio y al día', () => {
+    const { resolveDefaultComparePair, resolveCompareRequest } = require('../src/integrationCompare');
+
+    const syncedModel = makeIntegrationModel({
+        summary: { aheadCount: 0, dirty: false, baseRef: 'origin/main' },
+        stages: [
+            {
+                id: 'milestone:1',
+                stageKind: 'milestone-marker',
+                headSha: 'aaa1111000',
+                baseSha: 'aaa1111000',
+            },
+            {
+                id: 'ticket:14:aaa1111',
+                stageKind: 'ticket',
+                headSha: 'aaa1111000',
+                baseSha: 'ccc3333000',
+            },
+            {
+                id: 'ticket:13:ccc3333',
+                stageKind: 'ticket',
+                headSha: 'ccc3333000',
+                baseSha: 'ddd4444000',
+            },
+        ],
+        refs: [
+            { id: 'head', label: 'HEAD (main)', ref: 'HEAD', kind: 'head', issueNumber: null },
+            { id: 'base', label: 'Base (origin/main)', ref: 'origin/main', kind: 'base', issueNumber: null },
+            { id: 'commit:aaa1111', label: 'aaa1111 — #14', ref: 'aaa1111000', kind: 'ticket', issueNumber: 14 },
+        ],
+    });
+    const pair = resolveDefaultComparePair(syncedModel);
+    assert.deepEqual(pair, {
+        refA: 'ccc3333000',
+        refB: 'aaa1111000',
+        useWorkingTree: false,
+    });
+    // resolveCompareRequest debe aceptar baseSha derivado de stages aunque no esté en refs.
+    const req = resolveCompareRequest(syncedModel, pair);
+    assert.equal(req.ok, true);
+    assert.equal(req.gitRefA, 'ccc3333000');
+    assert.equal(req.gitRefB, 'aaa1111000');
+
+    // Si el stage más reciente es un commit raíz (baseSha === headSha), se omite y cae a refs distintos.
+    const rootOnlyModel = makeIntegrationModel({
+        summary: { aheadCount: 0, dirty: false, baseRef: '' },
+        stages: [
+            { id: 'ticket:1:r', stageKind: 'ticket', headSha: 'root000', baseSha: 'root000' },
+        ],
+        refs: [
+            { id: 'c1', label: 'aaa1111 — latest', ref: 'aaa1111000', kind: 'ticket', issueNumber: 14 },
+            { id: 'c2', label: 'bbb2222 — prev', ref: 'bbb2222000', kind: 'ticket', issueNumber: 13 },
+        ],
+    });
+    assert.deepEqual(resolveDefaultComparePair(rootOnlyModel), {
+        refA: 'bbb2222000',
+        refB: 'aaa1111000',
+        useWorkingTree: false,
+    });
+});
+
 test('resolveDefaultComparePair cae a los dos refs más recientes distintos o null si no alcanzan', () => {
     const { resolveDefaultComparePair } = require('../src/integrationCompare');
 
@@ -364,6 +425,93 @@ test('gitContentProvider hace roundtrip de URI virtual, bloquea path traversal y
     const emptySentinel = await provider.provideTextDocumentContent({ query: 'empty=1&path=deleted.js' });
     assert.equal(emptySentinel, '');
     assert.equal(calls.length, 2);
+});
+
+test('gitContentProvider lee working-tree en modo solo lectura con contención estricta de ruta', async () => {
+    const os = require('node:os');
+    const {
+        formatGitVirtualUriString,
+        createGitContentProvider,
+    } = require('../src/gitContentProvider');
+
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'roadmap-wt-provider-'));
+    const outsideFile = path.join(os.tmpdir(), `outside-${Date.now()}.txt`);
+    try {
+        fs.mkdirSync(path.join(tmpRoot, 'src'), { recursive: true });
+        fs.writeFileSync(path.join(tmpRoot, 'src', 'app.js'), 'working tree content\n', 'utf8');
+        fs.writeFileSync(outsideFile, 'secret\n', 'utf8');
+
+        const gitCalls = [];
+        const defaultProvider = createGitContentProvider(async (args) => {
+            gitCalls.push(args);
+            return 'git content';
+        });
+
+        const wtUri = formatGitVirtualUriString({
+            ref: 'working-tree',
+            filePath: 'src/app.js',
+            repoRoot: tmpRoot,
+        });
+        const wtContent = await defaultProvider.provideTextDocumentContent({ query: new URL(wtUri).search.slice(1) });
+        assert.equal(wtContent, 'working tree content\n');
+        assert.equal(gitCalls.length, 0);
+
+        // Archivo eliminado/ausente devuelve ''
+        const deletedUri = formatGitVirtualUriString({
+            ref: 'working-tree',
+            filePath: 'src/deleted.js',
+            repoRoot: tmpRoot,
+        });
+        assert.equal(
+            await defaultProvider.provideTextDocumentContent({ query: new URL(deletedUri).search.slice(1) }),
+            ''
+        );
+
+        // Symlink que escapa de repoRoot devuelve ''
+        const linkPath = path.join(tmpRoot, 'src', 'escape.txt');
+        fs.symlinkSync(outsideFile, linkPath);
+        const linkUri = formatGitVirtualUriString({
+            ref: 'working-tree',
+            filePath: 'src/escape.txt',
+            repoRoot: tmpRoot,
+        });
+        assert.equal(
+            await defaultProvider.provideTextDocumentContent({ query: new URL(linkUri).search.slice(1) }),
+            ''
+        );
+
+        // Traversal en query bloqueado y devuelve ''
+        assert.equal(
+            await defaultProvider.provideTextDocumentContent({
+                query: `ref=working-tree&path=${encodeURIComponent('../secret.txt')}&root=${encodeURIComponent(tmpRoot)}`,
+            }),
+            ''
+        );
+
+        // Callback opcional readWorkingTreeFile
+        const wtCalls = [];
+        const customProvider = createGitContentProvider(
+            async () => 'from-git',
+            {
+                readWorkingTreeFile: async (args) => {
+                    wtCalls.push(args);
+                    return 'from-callback';
+                },
+            }
+        );
+        const cbContent = await customProvider.provideTextDocumentContent({ query: new URL(wtUri).search.slice(1) });
+        assert.equal(cbContent, 'from-callback');
+        assert.deepEqual(wtCalls, [{ cwd: tmpRoot, filePath: 'src/app.js' }]);
+    } finally {
+        fs.rmSync(tmpRoot, { recursive: true, force: true });
+        if (fs.existsSync(outsideFile)) fs.unlinkSync(outsideFile);
+    }
+});
+
+test('extension.js usa esquema roadmap-git en ambos lados incluso para working-tree', () => {
+    const extSrc = fs.readFileSync(path.join(EXT_ROOT, 'src', 'extension.js'), 'utf8');
+    assert.doesNotMatch(extSrc, /vscode\.Uri\.file\(diskPath\)/);
+    assert.match(extSrc, /ref:\s*'working-tree'/);
 });
 
 // --- integrationPanel integration ---

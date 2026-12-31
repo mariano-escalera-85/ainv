@@ -1,5 +1,7 @@
 'use strict';
 
+const { isMissingGitRepo } = require('./loadRoadmapCore');
+
 function formatCommitCount(count) {
     return `${count} commit${count === 1 ? '' : 's'}`;
 }
@@ -87,14 +89,8 @@ function buildIntegrationTreeNodes(integrationModel, { loading = false, error = 
     }
 
     const summary = integrationModel && integrationModel.summary ? integrationModel.summary : null;
-    const isEmptyRepoState = !summary || (
-        !summary.currentBranch
-        && !summary.baseRef
-        && !summary.dirty
-        && (summary.totalCommits || 0) === 0
-    );
 
-    if (isGitRepo === false || isEmptyRepoState) {
+    if (isGitRepo === false || isMissingGitRepo(integrationModel)) {
         return [
             {
                 id: 'no-git',

@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const { escapeHtml } = require('./markdownRenderer');
+const { DEFAULT_CONFIG, isMissingGitRepo } = require('./loadRoadmapCore');
 const { statusLabelForCategory } = require('./issuePresentation');
 const { assignBranchLanes, renderIntegrationSvg, DEFAULT_ROW_HEIGHT } = require('./integrationGraph');
 const { buildCompareSectionHtml } = require('./integrationCompare');
@@ -191,12 +192,7 @@ function isNonGitModel(integrationModel, state) {
     if (state && state.gitState && state.gitState.isGitRepo === false) {
         return true;
     }
-    const summary = integrationModel && integrationModel.summary ? integrationModel.summary : null;
-    if (!summary) return true;
-    return !summary.currentBranch
-        && !summary.baseRef
-        && !summary.dirty
-        && (summary.totalCommits || 0) === 0;
+    return isMissingGitRepo(integrationModel);
 }
 
 function buildIntegrationPanelHtml({ integrationModel = null, filter = {}, state = {}, nonce = '' } = {}) {
@@ -307,7 +303,9 @@ function buildIntegrationPanelHtml({ integrationModel = null, filter = {}, state
         : '';
 
     const totalCommits = summary ? (summary.totalCommits || 0) : 0;
-    const maxCommits = summary ? (summary.maxCommits || 100) : 100;
+    const maxCommits = summary
+        ? (summary.maxCommits || DEFAULT_CONFIG.integrationMaxCommits)
+        : DEFAULT_CONFIG.integrationMaxCommits;
     const isTruncated = Boolean(summary && summary.truncated);
     const footerHtml = (!isLoading && !fatalError && !nonGit)
         ? `<footer class="panel-footer">`

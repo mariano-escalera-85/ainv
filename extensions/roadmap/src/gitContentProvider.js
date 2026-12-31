@@ -1,6 +1,40 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
+
 const GIT_SCHEME = 'roadmap-git';
+const WORKING_TREE_REF = 'working-tree';
+
+function resolveContainedPath(repoRoot, filePath) {
+    if (!repoRoot || !filePath) return null;
+    const rootResolved = path.resolve(repoRoot);
+    const diskPath = path.resolve(rootResolved, filePath);
+    if (!diskPath.startsWith(rootResolved + path.sep)) {
+        return null;
+    }
+    return diskPath;
+}
+
+async function defaultReadWorkingTreeFile({ cwd, filePath }) {
+    const diskPath = resolveContainedPath(cwd, filePath);
+    if (!diskPath) {
+        return '';
+    }
+    try {
+        const realRoot = fs.realpathSync(cwd);
+        const realPath = fs.realpathSync(diskPath);
+        if (!realPath.startsWith(realRoot + path.sep)) {
+            return '';
+        }
+        if (!fs.statSync(realPath).isFile()) {
+            return '';
+        }
+        return fs.readFileSync(realPath, 'utf8');
+    } catch {
+        return '';
+    }
+}
 
 function normalizeVirtualFilePath(filePath) {
     if (typeof filePath !== 'string' || !filePath || filePath.includes('\0')) {
@@ -45,12 +79,10 @@ function parseGitVirtualUriQuery(query) {
     const empty = params.get('empty') === '1';
     if (empty) {
         const rawPath = params.get('path') || '';
-        if (rawPath) {
-            normalizeVirtualFilePath(rawPath);
-        }
+        const filePath = rawPath ? normalizeVirtualFilePath(rawPath) : '';
         return {
             ref: '',
-            filePath: rawPath ? normalizeVirtualFilePath(rawPath) : '',
+            filePath,
             repoRoot: params.get('root') || '',
         };
     }
@@ -66,10 +98,13 @@ function parseGitVirtualUriQuery(query) {
     return { ref, filePath, repoRoot };
 }
 
-function createGitContentProvider(readFileAtRef) {
+function createGitContentProvider(readFileAtRef, options = {}) {
     if (typeof readFileAtRef !== 'function') {
         throw new TypeError('readFileAtRef debe ser una función.');
     }
+    const readWorkingTreeFile = (options && typeof options.readWorkingTreeFile === 'function')
+        ? options.readWorkingTreeFile
+        : defaultReadWorkingTreeFile;
     return {
         async provideTextDocumentContent(uri) {
             const query = uri && typeof uri.query === 'string' ? uri.query : '';
@@ -81,6 +116,16 @@ function createGitContentProvider(readFileAtRef) {
             }
             if (!parsed.ref || !parsed.filePath) {
                 return '';
+            }
+            if (parsed.ref === WORKING_TREE_REF) {
+                if (!resolveContainedPath(parsed.repoRoot, parsed.filePath)) {
+                    return '';
+                }
+                const wtContent = await readWorkingTreeFile({
+                    cwd: parsed.repoRoot,
+                    filePath: parsed.filePath,
+                });
+                return wtContent == null ? '' : String(wtContent);
             }
             const content = await readFileAtRef({
                 cwd: parsed.repoRoot,

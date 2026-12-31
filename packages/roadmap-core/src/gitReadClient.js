@@ -2,12 +2,14 @@
 
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
+const { DEFAULT_CONFIG } = require('./treeModel');
 
 const execFileAsync = promisify(execFile);
 
 const MAX_BUFFER = 20 * 1024 * 1024;
 const RECORD_SEP = '\x1e';
 const FIELD_SEP = '\x1f';
+const SAFE_REF_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 const LOG_FORMAT = `${RECORD_SEP}%H${FIELD_SEP}%h${FIELD_SEP}%P${FIELD_SEP}%an${FIELD_SEP}%aI${FIELD_SEP}%s${FIELD_SEP}%b${FIELD_SEP}%D`;
 const REF_LIST_FORMAT = `%(refname)${FIELD_SEP}%(refname:short)${FIELD_SEP}%(objectname)${FIELD_SEP}%(upstream:short)`;
 
@@ -35,7 +37,15 @@ function validateRef(ref, label = 'referencia') {
         throw new Error(`La ${label} de Git es inválida.`);
     }
     const clean = ref.trim();
-    if (!clean || clean.startsWith('-') || /[\s\0]/.test(clean) || clean.includes('..')) {
+    if (
+        !clean
+        || clean.startsWith('-')
+        || /[\s\0]/.test(clean)
+        || clean.includes('..')
+        || clean.endsWith('/')
+        || clean.endsWith('.lock')
+        || !SAFE_REF_RE.test(clean)
+    ) {
         throw new Error(`La ${label} de Git es inválida: "${clean}".`);
     }
     return clean;
@@ -259,10 +269,10 @@ async function collectCommitShaSet(ref, cwd) {
     }
 }
 
-async function readGitState({ cwd, baseBranch = '', maxCommits = 100 } = {}) {
+async function readGitState({ cwd, baseBranch = '', maxCommits = DEFAULT_CONFIG.integrationMaxCommits } = {}) {
     const safeMax = (typeof maxCommits === 'number' && Number.isInteger(maxCommits) && maxCommits >= 1)
         ? maxCommits
-        : 100;
+        : DEFAULT_CONFIG.integrationMaxCommits;
 
     let repoRoot = '';
     try {

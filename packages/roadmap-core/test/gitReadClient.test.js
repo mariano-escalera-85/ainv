@@ -8,6 +8,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const {
     runGit,
+    validateRef,
     detectBaseBranch,
     readGitState,
     readGitDiffBetween,
@@ -270,6 +271,35 @@ test('readGitFileAtRef lee contenido histórico y devuelve vacío si no existe',
         assert.equal(await readGitFileAtRef({ cwd: dir, ref: c1, filePath: 'extra.md' }), '');
         assert.equal(await readGitFileAtRef({ cwd: dir, ref: c2, filePath: 'extra.md' }), 'nuevo\n');
     });
+});
+
+test('validateRef acepta refs válidas y rechaza entradas inseguras o malformadas', () => {
+    assert.equal(validateRef('HEAD'), 'HEAD');
+    assert.equal(validateRef('origin/main'), 'origin/main');
+    assert.equal(validateRef('feat/fase-2-t14'), 'feat/fase-2-t14');
+    assert.equal(validateRef('  abc1234  '), 'abc1234');
+
+    const badRefs = [
+        null,
+        undefined,
+        '',
+        '   ',
+        '-n1',
+        '--exec=evil',
+        'origin/main..HEAD',
+        'has space',
+        'has\ttab',
+        'has\x00null',
+        'has\x1fctrl',
+        'refs/heads/foo.lock',
+        'feat/trailing/',
+        'bad:ref',
+        'bad$ref',
+        'bad;cmd',
+    ];
+    for (const bad of badRefs) {
+        assert.throws(() => validateRef(bad), /inválida/i, `Debía rechazar: ${JSON.stringify(bad)}`);
+    }
 });
 
 test('readGitDiffBetween y readGitFileAtRef rechazan refs inseguras', async () => {

@@ -1,7 +1,5 @@
 'use strict';
 
-const fs = require('node:fs');
-const path = require('node:path');
 const vscode = require('vscode');
 const gh = require('./githubClient');
 const {
@@ -81,16 +79,15 @@ function resolveIssueFromArg(arg, state) {
 
 function resolveIntegrationFilter(arg) {
     if (!arg) {
-        return { milestone: '', issueNumber: null, branchName: null, onlyPending: false };
+        return { milestone: '', issueNumber: null, onlyPending: false };
     }
     if (typeof arg === 'number') {
-        return { milestone: '', issueNumber: arg, branchName: null, onlyPending: false };
+        return { milestone: '', issueNumber: arg, onlyPending: false };
     }
     if (arg.kind === 'milestone' && arg.milestone) {
         return {
             milestone: arg.milestone.title || '',
             issueNumber: null,
-            branchName: null,
             onlyPending: false,
         };
     }
@@ -98,7 +95,6 @@ function resolveIntegrationFilter(arg) {
         return {
             milestone: '',
             issueNumber: arg.issue.number,
-            branchName: null,
             onlyPending: false,
         };
     }
@@ -106,7 +102,6 @@ function resolveIntegrationFilter(arg) {
         return {
             milestone: arg.milestone && typeof arg.milestone === 'string' ? arg.milestone : '',
             issueNumber: arg.issueNumber,
-            branchName: arg.branchName || null,
             onlyPending: Boolean(arg.onlyPending),
         };
     }
@@ -115,7 +110,6 @@ function resolveIntegrationFilter(arg) {
             ? arg.milestone
             : (arg.milestone && arg.milestone.title ? arg.milestone.title : ''),
         issueNumber: null,
-        branchName: arg.branchName || null,
         onlyPending: Boolean(arg.onlyPending),
     };
 }
@@ -153,7 +147,7 @@ function activate(context) {
         integrationModel: null,
         integrationError: null,
         integrationMaxCommits: null,
-        integrationFilter: { milestone: '', issueNumber: null, branchName: null, onlyPending: false },
+        integrationFilter: { milestone: '', issueNumber: null, onlyPending: false },
         compare: {
             refA: '',
             refB: '',
@@ -331,16 +325,17 @@ function activate(context) {
 
         let rightUri;
         if (resolved.useWorkingTree) {
-            const rootResolved = path.resolve(repoRoot);
-            const diskPath = path.resolve(rootResolved, cleanPath);
-            const insideRepo = diskPath.startsWith(rootResolved + path.sep);
-            if (insideRepo && msg.status !== 'D' && fs.existsSync(diskPath)) {
-                rightUri = vscode.Uri.file(diskPath);
-            } else {
+            if (msg.status === 'D') {
                 const encodedDisplay = cleanPath.split('/').map(encodeURIComponent).join('/');
                 rightUri = vscode.Uri.parse(
                     `${GIT_SCHEME}:/${encodedDisplay}?empty=1&path=${encodeURIComponent(cleanPath)}`
                 );
+            } else {
+                rightUri = vscode.Uri.parse(formatGitVirtualUriString({
+                    ref: 'working-tree',
+                    filePath: cleanPath,
+                    repoRoot,
+                }));
             }
         } else {
             rightUri = vscode.Uri.parse(formatGitVirtualUriString({
@@ -689,6 +684,16 @@ function activate(context) {
         },
     });
 
+    const openIntegrationWithFilter = async (filter) => {
+        const opts = filter ? { filter } : {};
+        await integrationPanelManager.show(opts);
+        if (!state.gitState && !state.gitLoading) {
+            await refreshGit({ silent: true });
+        } else if (state.integrationModel && !state.compare.loading) {
+            await refreshCompare({ fallbackToDefault: true });
+        }
+    };
+
     const gitContentProviderDisposable = vscode.workspace.registerTextDocumentContentProvider(
         GIT_SCHEME,
         createGitContentProvider(readGitFileAtRef)
@@ -702,24 +707,13 @@ function activate(context) {
         previewManager,
         integrationPanelManager,
         vscode.commands.registerCommand('roadmap.openIntegrationPanel', async (filterArg) => {
-            const opts = filterArg && typeof filterArg === 'object'
-                ? { filter: resolveIntegrationFilter(filterArg) }
-                : {};
-            await integrationPanelManager.show(opts);
-            if (!state.gitState && !state.gitLoading) {
-                await refreshGit({ silent: true });
-            } else if (state.integrationModel && !state.compare.loading) {
-                await refreshCompare({ fallbackToDefault: true });
-            }
+            const filter = filterArg && typeof filterArg === 'object'
+                ? resolveIntegrationFilter(filterArg)
+                : null;
+            await openIntegrationWithFilter(filter);
         }),
         vscode.commands.registerCommand('roadmap.viewInIntegration', async (arg) => {
-            const filter = resolveIntegrationFilter(arg);
-            await integrationPanelManager.show({ filter });
-            if (!state.gitState && !state.gitLoading) {
-                await refreshGit({ silent: true });
-            } else if (state.integrationModel && !state.compare.loading) {
-                await refreshCompare({ fallbackToDefault: true });
-            }
+            await openIntegrationWithFilter(resolveIntegrationFilter(arg));
         }),
         vscode.commands.registerCommand('roadmap.refresh', () => refresh()),
         vscode.commands.registerCommand('roadmap.toggleClosed', async () => {

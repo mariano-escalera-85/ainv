@@ -1,10 +1,11 @@
 'use strict';
 
+const { DEFAULT_CONFIG } = require('./treeModel');
+
 const ISSUE_REF_RE = /(?<![\w&])#(\d+)\b/g;
 const RETRO_RE = /\bretro\b/i;
 const BRANCH_PREFIXED_ISSUE_RE = /(?:^|[/-])(?:issue[-/]|t)(\d+)(?:$|[-_/])/i;
 const BRANCH_LEADING_ISSUE_RE = /(?:^|\/)(\d+)(?:[-_/]|$)/;
-const MAX_STAGE_REFS = 30;
 const MAX_RECENT_INTEGRATED = 8;
 
 function lookup(map, key) {
@@ -98,7 +99,97 @@ function classifyCommitStage(commit) {
     return 'branch';
 }
 
-function resolveCommitBranch(commit, gitState, integrationStage) {
+function sortBranchNamesLocalFirst(names) {
+    return Array.from(new Set(names)).sort((a, b) => Number(a.startsWith('origin/')) - Number(b.startsWith('origin/')));
+}
+
+function buildBranchMembershipMap(rawCommits, gitState) {
+    const commitBySha = new Map();
+    for (const commit of rawCommits) {
+        if (commit && commit.sha) {
+            commitBySha.set(commit.sha, commit);
+        }
+    }
+
+    const baseSet = new Set([
+        gitState.baseBranch,
+        gitState.baseRef,
+        gitState.baseBranch ? `origin/${gitState.baseBranch}` : '',
+    ].filter(Boolean));
+
+    const tips = [];
+    const seenTips = new Set();
+    const pushTip = (sha, rawName) => {
+        if (!sha || !rawName || !commitBySha.has(sha)) return;
+        const clean = String(rawName).trim();
+        if (!clean || clean === 'HEAD' || clean === 'origin/HEAD' || baseSet.has(clean)) return;
+        const key = `${sha}\0${clean}`;
+        if (seenTips.has(key)) return;
+        seenTips.add(key);
+        tips.push({ sha, rawName: clean });
+    };
+
+    for (const commit of rawCommits) {
+        if (!commit || !commit.sha) continue;
+        const decoBranches = parseDecorationBranches(commit.decorations, gitState.baseBranch, gitState.baseRef);
+        for (const branch of decoBranches) {
+            pushTip(commit.sha, branch);
+        }
+    }
+
+    if (Array.isArray(gitState.branches)) {
+        for (const branch of gitState.branches) {
+            if (!branch || branch.isBase || !branch.tipSha) continue;
+            pushTip(branch.tipSha, branch.fullName || branch.name);
+        }
+    }
+
+    // Prefer local branch names over origin/* duplicates.
+    tips.sort((a, b) => Number(a.rawName.startsWith('origin/')) - Number(b.rawName.startsWith('origin/')));
+
+    const membership = new Map();
+    for (const tip of tips) {
+        const tipCommit = commitBySha.get(tip.sha);
+        if (!tipCommit || tipCommit.onBaseRef) continue;
+        const stopAtHead = !tipCommit.onHead;
+        const visited = new Set();
+        const stack = [tip.sha];
+
+        while (stack.length > 0) {
+            const sha = stack.pop();
+            if (!sha || visited.has(sha)) continue;
+            visited.add(sha);
+            const commit = commitBySha.get(sha);
+            if (!commit || commit.onBaseRef) continue;
+            if (stopAtHead && commit.onHead) continue;
+
+            let list = membership.get(sha);
+            if (!list) {
+                list = [];
+                membership.set(sha, list);
+            }
+            if (!list.includes(tip.rawName)) {
+                list.push(tip.rawName);
+            }
+
+            if (Array.isArray(commit.parents)) {
+                for (const parentSha of commit.parents) {
+                    if (parentSha && !visited.has(parentSha)) {
+                        stack.push(parentSha);
+                    }
+                }
+            }
+        }
+    }
+
+    for (const [sha, names] of membership.entries()) {
+        membership.set(sha, sortBranchNamesLocalFirst(names));
+    }
+
+    return membership;
+}
+
+function resolveCommitBranch(commit, gitState, integrationStage, branchMembership) {
     const decoBranches = parseDecorationBranches(
         commit.decorations,
         gitState.baseBranch,
@@ -120,6 +211,16 @@ function resolveCommitBranch(commit, gitState, integrationStage) {
         return {
             branchName: gitState.currentBranch,
             allBranches: [gitState.currentBranch],
+        };
+    }
+
+    const memberBranches = branchMembership && commit && commit.sha
+        ? (branchMembership.get(commit.sha) || [])
+        : [];
+    if (memberBranches.length > 0) {
+        return {
+            branchName: memberBranches[0].replace(/^origin\//, ''),
+            allBranches: memberBranches,
         };
     }
 
@@ -166,6 +267,15 @@ function correlateCommit(commit, { issueMap, metaMap, branchNames = [] }) {
     };
 }
 
+function isMissingGitRepo(integrationModel) {
+    const summary = integrationModel && integrationModel.summary ? integrationModel.summary : null;
+    if (!summary) return true;
+    return !summary.currentBranch
+        && !summary.baseRef
+        && !summary.dirty
+        && !(summary.totalCommits || 0);
+}
+
 function emptyIntegrationModel(config = {}) {
     return {
         stages: [],
@@ -183,7 +293,7 @@ function emptyIntegrationModel(config = {}) {
             pendingCommitCount: 0,
             totalCommits: 0,
             truncated: false,
-            maxCommits: config.integrationMaxCommits || 100,
+            maxCommits: config.integrationMaxCommits || DEFAULT_CONFIG.integrationMaxCommits,
             recentIntegrated: [],
         },
     };
@@ -213,9 +323,15 @@ function buildIntegrationModel({ gitState, roadmapModel, config = {} } = {}) {
     };
 
     const rawCommits = Array.isArray(gitState.commits) ? gitState.commits : [];
+    const branchMembership = buildBranchMembershipMap(rawCommits, gitState);
     const enrichedCommits = rawCommits.map((commit) => {
         const integrationStage = classifyCommitStage(commit);
-        const { branchName, allBranches } = resolveCommitBranch(commit, gitState, integrationStage);
+        const { branchName, allBranches } = resolveCommitBranch(
+            commit,
+            gitState,
+            integrationStage,
+            branchMembership
+        );
         const corr = correlateCommit(commit, { issueMap, metaMap, branchNames: allBranches });
         const isMerge = Array.isArray(commit.parents) && commit.parents.length > 1;
         return {
@@ -428,9 +544,7 @@ function buildIntegrationModel({ gitState, roadmapModel, config = {} } = {}) {
         });
     }
 
-    let addedStageRefs = 0;
     for (const stage of stages) {
-        if (addedStageRefs >= MAX_STAGE_REFS) break;
         if (!stage.headSha || stage.stageKind === 'working-tree') continue;
         const short = stage.headSha.slice(0, 7);
         if (seenRefs.has(stage.headSha)) continue;
@@ -441,7 +555,6 @@ function buildIntegrationModel({ gitState, roadmapModel, config = {} } = {}) {
             kind: stage.stageKind,
             issueNumber: stage.issueNumber,
         });
-        addedStageRefs += 1;
     }
 
     return {
@@ -460,7 +573,7 @@ function buildIntegrationModel({ gitState, roadmapModel, config = {} } = {}) {
             pendingCommitCount,
             totalCommits: enrichedCommits.length,
             truncated: Boolean(gitState.truncated),
-            maxCommits: gitState.maxCommits || config.integrationMaxCommits || 100,
+            maxCommits: gitState.maxCommits || config.integrationMaxCommits || DEFAULT_CONFIG.integrationMaxCommits,
             recentIntegrated,
         },
     };
@@ -533,6 +646,7 @@ function buildComparisonModel({ diffResult, roadmapModel } = {}) {
 module.exports = {
     extractIssueRefs,
     classifyCommitStage,
+    isMissingGitRepo,
     buildIntegrationModel,
     buildComparisonModel,
 };

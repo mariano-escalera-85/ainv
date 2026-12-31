@@ -1,18 +1,17 @@
 'use strict';
 
 const { escapeHtml } = require('./markdownRenderer');
+const { validateRef } = require('./loadRoadmapCore');
 
 const WORKING_TREE_REF = 'working-tree';
-const SAFE_REF_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 
 function isSafeRef(ref) {
-    if (typeof ref !== 'string') return false;
-    const clean = ref.trim();
-    if (!clean) return false;
-    if (clean.startsWith('-') || clean.includes('..') || clean.endsWith('/') || clean.endsWith('.lock')) {
+    try {
+        validateRef(ref);
+        return true;
+    } catch {
         return false;
     }
-    return SAFE_REF_RE.test(clean);
 }
 
 function collectDistinctRefs(integrationModel) {
@@ -32,6 +31,18 @@ function collectDistinctRefs(integrationModel) {
 
 function buildAllowedRefSet(integrationModel) {
     const allowed = new Set(collectDistinctRefs(integrationModel));
+    const stages = integrationModel && Array.isArray(integrationModel.stages)
+        ? integrationModel.stages
+        : [];
+    for (const stage of stages) {
+        if (!stage) continue;
+        if (typeof stage.headSha === 'string' && isSafeRef(stage.headSha)) {
+            allowed.add(stage.headSha.trim());
+        }
+        if (typeof stage.baseSha === 'string' && isSafeRef(stage.baseSha)) {
+            allowed.add(stage.baseSha.trim());
+        }
+    }
     const summary = integrationModel && integrationModel.summary ? integrationModel.summary : null;
     if (summary) {
         if (summary.baseRef && isSafeRef(summary.baseRef)) {
@@ -45,6 +56,33 @@ function buildAllowedRefSet(integrationModel) {
         }
     }
     return allowed;
+}
+
+function findLatestStageComparePair(integrationModel) {
+    const stages = integrationModel && Array.isArray(integrationModel.stages)
+        ? integrationModel.stages
+        : [];
+    for (const stage of stages) {
+        if (!stage || stage.stageKind === 'working-tree' || stage.stageKind === 'milestone-marker') {
+            continue;
+        }
+        const headSha = typeof stage.headSha === 'string' ? stage.headSha.trim() : '';
+        let baseSha = typeof stage.baseSha === 'string' ? stage.baseSha.trim() : '';
+        if (!baseSha && Array.isArray(stage.commits) && stage.commits.length > 0) {
+            const oldest = stage.commits[stage.commits.length - 1];
+            if (oldest && Array.isArray(oldest.parents) && oldest.parents[0]) {
+                baseSha = String(oldest.parents[0]).trim();
+            }
+        }
+        if (headSha && baseSha && headSha !== baseSha && isSafeRef(baseSha) && isSafeRef(headSha)) {
+            return {
+                refA: baseSha,
+                refB: headSha,
+                useWorkingTree: false,
+            };
+        }
+    }
+    return null;
 }
 
 function resolveDefaultComparePair(integrationModel) {
@@ -72,6 +110,13 @@ function resolveDefaultComparePair(integrationModel) {
             refB: WORKING_TREE_REF,
             useWorkingTree: true,
         };
+    }
+
+    if ((summary.aheadCount || 0) === 0 && !summary.dirty) {
+        const stagePair = findLatestStageComparePair(integrationModel);
+        if (stagePair) {
+            return stagePair;
+        }
     }
 
     if (distinctRefs.length >= 2) {

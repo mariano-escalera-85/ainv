@@ -6,6 +6,7 @@ const core = require('../src');
 const {
     extractIssueRefs,
     classifyCommitStage,
+    isMissingGitRepo,
     buildIntegrationModel,
     buildComparisonModel,
 } = require('../src/integrationModel');
@@ -307,14 +308,165 @@ test('buildComparisonModel agrupa commits intermedios por #N y Mantenimiento / R
     assert.equal(cmp.files.length, 2);
 });
 
+test('isMissingGitRepo detecta ausencia o estado vacío de repositorio Git', () => {
+    assert.equal(isMissingGitRepo(null), true);
+    assert.equal(isMissingGitRepo({}), true);
+    assert.equal(isMissingGitRepo({
+        summary: { currentBranch: '', baseRef: '', dirty: false, totalCommits: 0 },
+    }), true);
+    assert.equal(isMissingGitRepo({
+        summary: { currentBranch: 'main', baseRef: '', dirty: false, totalCommits: 0 },
+    }), false);
+    assert.equal(isMissingGitRepo({
+        summary: { currentBranch: '', baseRef: 'origin/main', dirty: false, totalCommits: 0 },
+    }), false);
+    assert.equal(isMissingGitRepo({
+        summary: { currentBranch: '', baseRef: '', dirty: true, totalCommits: 0 },
+    }), false);
+    assert.equal(isMissingGitRepo({
+        summary: { currentBranch: '', baseRef: '', dirty: false, totalCommits: 1 },
+    }), false);
+});
+
+test('buildIntegrationModel propaga branchName y respaldo #N en commits anteriores de ramas feature no-HEAD', () => {
+    const roadmapModel = makeSampleRoadmap();
+    const gitState = {
+        isGitRepo: true,
+        repoRoot: '/repo',
+        currentBranch: 'main',
+        isDetached: false,
+        baseBranch: 'main',
+        baseRef: 'origin/main',
+        hasRemoteBase: true,
+        aheadCount: 1,
+        behindCount: 0,
+        branches: [
+            { name: 'main', fullName: 'main', isRemote: false, isCurrent: true, isBase: true, tipSha: 'm_local' },
+            { name: 'main', fullName: 'origin/main', isRemote: true, isCurrent: false, isBase: true, tipSha: 'm_base' },
+            { name: 'feat/12-vista-lateral', fullName: 'feat/12-vista-lateral', isRemote: false, isCurrent: false, isBase: false, tipSha: 'f_tip' },
+        ],
+        workingTree: { dirty: false, staged: [], unstaged: [], untracked: [], totalCount: 0 },
+        commits: [
+            {
+                sha: 'f_tip', shortSha: 'f_tip', parents: ['f_mid'],
+                author: 'Dev', authorDate: '2026-12-31T12:00:00Z',
+                subject: 'feat: cierre de vista lateral', body: '',
+                refs: 'feat/12-vista-lateral', decorations: ['feat/12-vista-lateral'],
+                onBaseRef: false, onHead: false, inBaseLocalOnly: false,
+            },
+            {
+                sha: 'f_mid', shortSha: 'f_mid', parents: ['m_local'],
+                author: 'Dev', authorDate: '2026-12-31T11:30:00Z',
+                subject: 'refactor: helper interno sin numero', body: '',
+                refs: '', decorations: [],
+                onBaseRef: false, onHead: false, inBaseLocalOnly: false,
+            },
+            {
+                sha: 'm_local', shortSha: 'm_local', parents: ['m_base'],
+                author: 'Dev', authorDate: '2026-12-31T11:00:00Z',
+                subject: 'chore: commit local en main', body: '',
+                refs: 'HEAD -> main', decorations: ['HEAD -> main'],
+                onBaseRef: false, onHead: true, inBaseLocalOnly: true,
+            },
+            {
+                sha: 'm_base', shortSha: 'm_base', parents: [],
+                author: 'Dev', authorDate: '2026-12-31T10:00:00Z',
+                subject: 'chore: init', body: '',
+                refs: 'origin/main', decorations: ['origin/main'],
+                onBaseRef: true, onHead: true, inBaseLocalOnly: false,
+            },
+        ],
+        maxCommits: 100,
+        truncated: false,
+    };
+
+    const integration = buildIntegrationModel({ gitState, roadmapModel });
+
+    // Ambos commits de feat/12-vista-lateral heredan branchName y respaldo #12, agrupándose en una sola etapa branch.
+    const branchStage = integration.stages.find((s) => s.branchName === 'feat/12-vista-lateral');
+    assert.ok(branchStage);
+    assert.equal(branchStage.stageKind, 'ticket');
+    assert.equal(branchStage.issueNumber, 12);
+    assert.equal(branchStage.integrationStage, 'branch');
+    assert.equal(branchStage.commits.length, 2);
+    assert.equal(branchStage.commits[0].branchName, 'feat/12-vista-lateral');
+    assert.equal(branchStage.commits[1].branchName, 'feat/12-vista-lateral');
+    assert.equal(branchStage.commits[1].issueNumber, 12);
+
+    // El commit local en main (onHead: true) NO debe heredar la rama no-HEAD.
+    const localMainStage = integration.stages.find((s) => s.headSha === 'm_local');
+    assert.ok(localMainStage);
+    assert.equal(localMainStage.integrationStage, 'local');
+    assert.equal(localMainStage.branchName, null);
+    assert.equal(localMainStage.issueNumber, null);
+
+    // El commit base (onBaseRef: true) tampoco debe heredar la rama feature.
+    const baseStage = integration.stages.find((s) => s.headSha === 'm_base');
+    assert.ok(baseStage);
+    assert.equal(baseStage.integrationStage, 'published');
+    assert.equal(baseStage.branchName, 'main');
+});
+
+test('buildIntegrationModel conserva refs para más de 30 etapas cargadas sin truncar en 30', () => {
+    const roadmapModel = makeSampleRoadmap();
+    const commits = [];
+    const total = 40;
+    for (let i = total; i >= 1; i -= 1) {
+        const sha = `sha${String(i).padStart(4, '0')}000`;
+        const parent = i > 1 ? [`sha${String(i - 1).padStart(4, '0')}000`] : [];
+        // Alternar #10 y #11 para evitar que se agrupen en menos de 40 etapas.
+        const num = i % 2 === 0 ? 10 : 11;
+        commits.push({
+            sha,
+            shortSha: sha.slice(0, 7),
+            parents: parent,
+            author: 'Dev',
+            authorDate: `2026-12-31T10:${String(i).padStart(2, '0')}:00Z`,
+            subject: `feat: step ${i} (#${num})`,
+            body: '',
+            refs: i === total ? 'HEAD -> main, origin/main' : '',
+            decorations: i === total ? ['HEAD -> main', 'origin/main'] : [],
+            onBaseRef: true,
+            onHead: true,
+            inBaseLocalOnly: false,
+        });
+    }
+
+    const integration = buildIntegrationModel({
+        gitState: {
+            isGitRepo: true,
+            repoRoot: '/repo',
+            currentBranch: 'main',
+            isDetached: false,
+            baseBranch: 'main',
+            baseRef: 'origin/main',
+            hasRemoteBase: true,
+            aheadCount: 0,
+            behindCount: 0,
+            branches: [],
+            workingTree: { dirty: false, staged: [], unstaged: [], untracked: [], totalCount: 0 },
+            commits,
+            maxCommits: 100,
+            truncated: false,
+        },
+        roadmapModel,
+    });
+
+    assert.equal(integration.stages.length, total);
+    const stageRefs = integration.refs.filter((r) => r.id.startsWith('commit:'));
+    assert.equal(stageRefs.length, total);
+});
+
 test('src/index.js re-exporta gitReadClient e integrationModel', () => {
     assert.equal(typeof core.runGit, 'function');
+    assert.equal(typeof core.validateRef, 'function');
     assert.equal(typeof core.detectBaseBranch, 'function');
     assert.equal(typeof core.readGitState, 'function');
     assert.equal(typeof core.readGitDiffBetween, 'function');
     assert.equal(typeof core.readGitFileAtRef, 'function');
     assert.equal(typeof core.extractIssueRefs, 'function');
     assert.equal(typeof core.classifyCommitStage, 'function');
+    assert.equal(typeof core.isMissingGitRepo, 'function');
     assert.equal(typeof core.buildIntegrationModel, 'function');
     assert.equal(typeof core.buildComparisonModel, 'function');
 });

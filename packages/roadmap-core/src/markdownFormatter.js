@@ -1,6 +1,7 @@
 'use strict';
 
 const { DEFAULT_CONFIG, matchesSearch } = require('./treeModel');
+const { isMissingGitRepo } = require('./integrationModel');
 
 /**
  * Sustituye placeholders ({number}, {title}, {url}) en una plantilla de comando.
@@ -387,9 +388,7 @@ function formatIntegrationMarkdown(integrationModel, options = {}) {
     }
 
     const summary = integrationModel && integrationModel.summary ? integrationModel.summary : null;
-    const isMissingRepo = options.isGitRepo === false
-        || !summary
-        || (!summary.currentBranch && !summary.baseBranch && !summary.baseRef && !summary.dirty && !summary.totalCommits);
+    const isMissingRepo = options.isGitRepo === false || isMissingGitRepo(integrationModel);
 
     if (isMissingRepo) {
         lines.push('- _(El directorio actual no es un repositorio Git o no tiene estado legible)_');
@@ -407,7 +406,7 @@ function formatIntegrationMarkdown(integrationModel, options = {}) {
         `${summary.behindCount || 0} atrás`,
     ];
     if (summary.truncated) {
-        metaParts.push(`ventana: últimos ${summary.maxCommits || 100} commits`);
+        metaParts.push(`ventana: últimos ${summary.maxCommits || DEFAULT_CONFIG.integrationMaxCommits} commits`);
     }
 
     lines.push('');
