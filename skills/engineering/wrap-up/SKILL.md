@@ -29,9 +29,9 @@ Cierra la conversación actual sin dejar pendientes huérfanos, tangentes abiert
 
 ## Paso 3 — Marcar la conversación como finalizada
 
-1. Comprueba si `$ANTIGRAVITY_LS_ADDRESS` y `$ANTIGRAVITY_CSRF_TOKEN` están disponibles en el entorno:
-   - **Disponible (entorno local):** consulta `$ANTIGRAVITY_CONVERSATION_ID` usando el skill `conversations` y propón las anotaciones de cierre (p. ej., prefijo `[Cerrada]` en `title`, etiqueta `"cerrada"`, `pinned: false`, `archived: true`). Aplica `UpdateConversation` solo tras confirmación explícita del usuario. Nunca uses `DeleteConversation`.
-   - **No disponible (entorno cloud/web):** indica manualmente los pasos para renombrar con `[Cerrada]` y archivar el hilo desde la UI.
+1. Comprueba si `$ANTIGRAVITY_LS_ADDRESS`, `$ANTIGRAVITY_CSRF_TOKEN` y `$ANTIGRAVITY_CONVERSATION_ID` están disponibles en el entorno:
+   - **Disponible (entorno local):** tras una única confirmación explícita de cierre (si aún no la dio el usuario en el Paso 2), lee la conversación con `GetConversation` usando el skill `conversations` (`annotations.title`, `annotations.tags`, `state.summary`). Construye el título con prefijo `[Cerrada] ` (sin duplicarlo si ya lo tiene, usando `state.summary` si `annotations.title` está vacío), fusiona `"cerrada"` con `annotations.tags` sin descartar etiquetas previas y aplica una sola llamada `UpdateConversation` con `title`, `tags`, `pinned: false` y `archived: true`. Nunca uses `DeleteConversation`.
+   - **No disponible (entorno cloud/web):** incluye en el cierre el título listo para copiar (`[Cerrada] <resumen breve>`) y el recordatorio manual para renombrar, desfijar (si aplica) y archivar el hilo desde el menú contextual lateral o `Ctrl+Shift+P` (*Rename Conversation* / *Archive Conversation*).
 2. Emite el bloque final de cierre:
    - Estado: `CERRADA — SIN PENDIENTES`
    - **Proyecto**, rama y `HEAD`
@@ -39,4 +39,4 @@ Cierra la conversación actual sin dejar pendientes huérfanos, tangentes abiert
    - Notas registradas (`[N-XX]` o `Ninguna`)
    - Siguiente paso sugerido (`/notas-a-tickets` o nueva conversación)
 
-*Criterio de cierre:* anotaciones/archivado aplicados (si se aprobaron y la API está disponible) y bloque final emitido sin pendientes sin dueño.
+*Criterio de cierre:* anotaciones/archivado aplicados (si se aprobaron y la API está disponible) o título listo para copiar entregado en cloud/web, y bloque final emitido sin pendientes sin dueño.
