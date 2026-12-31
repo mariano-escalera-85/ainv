@@ -4,7 +4,7 @@ description: "Registra un hallazgo o nota de revisión verificada en la bandeja 
 disable-model-invocation: true
 ---
 
-Captura un hallazgo en la bandeja persistente `nota-revision` mientras continúa la exploración de código, reservando diseño, entrevistas y creación de tickets para `/notas-a-tickets`.
+Captura un hallazgo en la bandeja persistente `nota-revision` mientras continúa la exploración de código, reservando diseño, entrevistas y creación de tickets para `/tickets-from-notes`.
 
 ## Pasos
 
@@ -34,6 +34,6 @@ Captura un hallazgo en la bandeja persistente `nota-revision` mientras continúa
 ### 4. Confirmar y devolver el control
 
 - Responde únicamente con: el ID `[N-XX]`, el enlace al comentario creado (o ruta local) y un resumen de una línea.
-- Retoma de inmediato el análisis previo; deja entrevistas, diseño y creación de tickets para `/notas-a-tickets`.
+- Retoma de inmediato el análisis previo; deja entrevistas, diseño y creación de tickets para `/tickets-from-notes`.
 
 **Criterio de cierre**: confirmación concisa entregada con enlace verificable y foco devuelto al análisis en curso.

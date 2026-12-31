@@ -137,7 +137,7 @@ test('discoverAinvSkills excluye HOST_ONLY_SKILLS y checkHostPreflight valida el
   assert.ok(names.includes('wrap-up'));
   assert.ok(names.includes('issue-grouping'));
   assert.ok(names.includes('take-notes'));
-  assert.ok(names.includes('notas-a-tickets'));
+  assert.ok(names.includes('tickets-from-notes'));
   assert.equal(names.includes('init-ainv'), false);
   assert.equal(names.includes('to-skill'), false);
 
@@ -203,7 +203,7 @@ test('runInitAinv inicializa proyecto nuevo en modo copy y es idempotente', asyn
       'ship/SKILL.md',
       'wrap-up/SKILL.md',
       'issue-grouping/SKILL.md',
-      'notas-a-tickets/SKILL.md',
+      'tickets-from-notes/SKILL.md',
       'take-notes/SKILL.md',
       'take-notes/PROTOCOL.md',
     ]) {

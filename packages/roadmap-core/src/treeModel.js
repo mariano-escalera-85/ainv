@@ -10,7 +10,7 @@ const DEFAULT_CONFIG = {
     implementCommandTemplate: '/implement #{number}',
     grillCommandTemplate: '/grill-with-docs #{number}',
     triageCommandTemplate: '/triage #{number}',
-    notesToTicketsCommandTemplate: '/notas-a-tickets',
+    notesToTicketsCommandTemplate: '/tickets-from-notes',
     showClosed: false,
     showChecklists: true,
     searchText: '',

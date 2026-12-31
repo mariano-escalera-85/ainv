@@ -1,5 +1,5 @@
 ---
-name: notas-a-tickets
+name: tickets-from-notes
 description: "Agrupa notas pendientes de la bandeja (nota-revision), guía su refinamiento y las eleva a specs y tickets."
 disable-model-invocation: true
 ---

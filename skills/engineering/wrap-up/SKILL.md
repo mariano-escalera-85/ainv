@@ -23,7 +23,7 @@ Cierra la conversación actual sin dejar pendientes huérfanos, tangentes abiert
 
 1. Si hay **bloqueadores de cierre**, repórtalos y pregunta si el usuario desea resolverlos ahora (p. ej., con `/ship`) o diferirlos como nota antes de cerrar el hilo.
 2. Lista los **pendientes/tangentes diferibles** numerados y pide aprobación explícita antes de escribir nada externo.
-3. Registra únicamente los ítems aprobados en la **Bandeja de Notas** (`nota-revision`) siguiendo [`../take-notes/PROTOCOL.md`](../take-notes/PROTOCOL.md) (incluido el fallback `.agents/notas-revision.md` si no hay acceso a GitHub), listos para retomarse después con `/notas-a-tickets`.
+3. Registra únicamente los ítems aprobados en la **Bandeja de Notas** (`nota-revision`) siguiendo [`../take-notes/PROTOCOL.md`](../take-notes/PROTOCOL.md) (incluido el fallback `.agents/notas-revision.md` si no hay acceso a GitHub), listos para retomarse después con `/tickets-from-notes`.
 
 *Criterio de cierre:* cada ítem quedó cerrado, registrado como `[N-XX]` o descartado explícitamente por el usuario.
 
@@ -37,6 +37,6 @@ Cierra la conversación actual sin dejar pendientes huérfanos, tangentes abiert
    - **Proyecto**, rama y `HEAD`
    - Issues cerrados en la sesión
    - Notas registradas (`[N-XX]` o `Ninguna`)
-   - Siguiente paso sugerido (`/notas-a-tickets` o nueva conversación)
+   - Siguiente paso sugerido (`/tickets-from-notes` o nueva conversación)
 
 *Criterio de cierre:* anotaciones/archivado aplicados (si se aprobaron y la API está disponible) o título listo para copiar entregado en cloud/web, y bloque final emitido sin pendientes sin dueño.

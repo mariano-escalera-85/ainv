@@ -163,7 +163,7 @@ test('formatRoadmapMarkdown renderiza todas las secciones, escapa tablas y es de
     assert.match(out1, /## Próximos comandos sugeridos/);
     assert.match(out1, /- `\/implement #12` — Implementar núcleo/);
     assert.match(out1, /- `\/grill-with-docs #20` — Definir API pública \(desbloquea #13, #14\)/);
-    assert.match(out1, /- `\/notas-a-tickets` — procesar 1 nota pendiente \(#1\)/);
+    assert.match(out1, /- `\/tickets-from-notes` — procesar 1 nota pendiente \(#1\)/);
     assert.match(out1, /- `\/triage #21` — Revisar reporte ambiguo/);
 });
 
@@ -200,7 +200,7 @@ test('formatRoadmapMarkdown maneja secciones vacías, filtro activo, bandeja sin
     assert.equal(md.includes('## Por Clasificar (Triage)'), false);
     assert.match(md, /- \*\*#7\*\* Bandeja vacía de pendientes — 0 pendientes \(1\/1\)/);
     assert.match(md, /## Progreso por Milestone\n- _\(Sin milestones activos\)_/);
-    assert.equal(md.includes('/notas-a-tickets'), false);
+    assert.equal(md.includes('/tickets-from-notes'), false);
     assert.equal(md.includes('/elevar-notas'), false);
     assert.match(md, /## Próximos comandos sugeridos\n- _\(Sin comandos sugeridos por ahora\)_/);
 

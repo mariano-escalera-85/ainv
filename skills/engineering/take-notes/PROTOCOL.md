@@ -1,6 +1,6 @@
 # Protocolo de bandeja `nota-revision`
 
-Fuente única del almacén persistente *append-only* usado por `/take-notes`, `/notas-a-tickets` y `/wrap-up` en cualquier repositorio.
+Fuente única del almacén persistente *append-only* usado por `/take-notes`, `/tickets-from-notes` y `/wrap-up` en cualquier repositorio.
 
 ## Etiqueta
 
@@ -19,7 +19,7 @@ Usar cuando `gh` esté autenticado y el repositorio tenga remoto GitHub.
 - Cuerpo inicial del Issue:
 
 ```markdown
-Bandeja persistente *append-only* de notas de revisión pendientes de elevar a specs o tickets con `/notas-a-tickets`.
+Bandeja persistente *append-only* de notas de revisión pendientes de elevar a specs o tickets con `/tickets-from-notes`.
 
 ## Checklist de notas
 ```
@@ -43,7 +43,7 @@ Bandeja persistente *append-only* de notas de revisión pendientes de elevar a s
 **Dudas abiertas:** <lista breve o "Ninguna">
 ```
 
-- Al procesar una nota en `/notas-a-tickets`, actualizar su línea en la checklist del cuerpo:
+- Al procesar una nota en `/tickets-from-notes`, actualizar su línea en la checklist del cuerpo:
   - Elevada: `- [x] [N-XX] <Título breve> ([nota](<url-comentario>)) → #AA, #BB`
   - Descartada: `- [x] [N-XX] <Título breve> ([nota](<url-comentario>)) → descartada (<motivo>)`
 - Cuando no queden ítems `- [ ]`, publicar un comentario resumen final (issues creados y notas descartadas) y cerrar el Issue como completado.

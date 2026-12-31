@@ -792,7 +792,7 @@ function buildPreviewHtml({ issue, meta, details, model }) {
             <h1 class="gh-title">${escapeHtml(issue.title)}<span class="gh-title-num">#${issue.number}</span></h1>
             <div class="gh-header-actions">
                 ${isReviewNotes
-                    ? '<button type="button" class="gh-btn primary" data-action="copyNotesToTickets">Copiar /notas-a-tickets</button>'
+                    ? '<button type="button" class="gh-btn primary" data-action="copyNotesToTickets">Copiar /tickets-from-notes</button>'
                     : `<button type="button" class="gh-btn primary" data-action="copyImplement">Copiar /implement #${issue.number}</button>`}
                 <button type="button" class="gh-btn" data-action="openBrowser">${ICONS.external}<span>GitHub</span></button>
             </div>
@@ -852,7 +852,7 @@ function buildPreviewHtml({ issue, meta, details, model }) {
                 <div class="sb-heading">Acciones del Agente</div>
                 <div class="agent-actions">
                     ${isReviewNotes
-                        ? '<button type="button" class="gh-btn full" data-action="copyNotesToTickets">Copiar /notas-a-tickets</button>'
+                        ? '<button type="button" class="gh-btn full" data-action="copyNotesToTickets">Copiar /tickets-from-notes</button>'
                         : `<button type="button" class="gh-btn full" data-action="copyImplement">Copiar /implement #${issue.number}</button>
                     <button type="button" class="gh-btn full" data-action="copyGrill">Copiar /grill-with-docs #${issue.number}</button>
                     <button type="button" class="gh-btn full" data-action="copyTriage">Copiar /triage #${issue.number}</button>

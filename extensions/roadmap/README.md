@@ -9,7 +9,7 @@ Extensión ligera (cero dependencias de runtime) para **Antigravity IDE / VS Cod
   - **En Progreso** (`in-progress`)
   - **Puertas Humanas** (`ready-for-human`, extensible por proyecto en `.vscode/settings.json`) mostrando qué issues desbloquean
   - **Por Clasificar** (`needs-triage` / `needs-info`)
-  - **Bandejas de Notas** (`nota-revision`) con conteo de notas pendientes y acceso rápido para copiar `/notas-a-tickets` (excluidas de la Frontera Activa y Milestones)
+  - **Bandejas de Notas** (`nota-revision`) con conteo de notas pendientes y acceso rápido para copiar `/tickets-from-notes` (excluidas de la Frontera Activa y Milestones)
 - **Roadmap Jerárquico** (`Milestone → Spec Padre → Sub-Specs → Tickets → Checklists`):
   - Conteo real de progreso (`completados/total · % · listos`).
   - Indicadores semánticos por estado (`Frontera`, `Bloqueado`, `En Progreso`, `Puerta Humana`, `Completado`, `Absorbido/Not Planned`).

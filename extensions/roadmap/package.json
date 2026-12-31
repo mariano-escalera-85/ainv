@@ -114,7 +114,7 @@
       },
       {
         "command": "roadmap.copyNotesToTicketsCmd",
-        "title": "Copiar /notas-a-tickets",
+        "title": "Copiar /tickets-from-notes",
         "icon": "$(note)"
       },
       {
@@ -331,7 +331,7 @@
         },
         "roadmap.notesToTicketsCommandTemplate": {
           "type": "string",
-          "default": "/notas-a-tickets",
+          "default": "/tickets-from-notes",
           "description": "Plantilla al copiar el comando para procesar una Bandeja de Notas."
         },
         "roadmap.humanGateLabels": {

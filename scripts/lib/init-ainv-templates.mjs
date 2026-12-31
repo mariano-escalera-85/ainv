@@ -217,7 +217,7 @@ Los specs, tickets, bugs y mejoras de este **Proyecto** viven como **GitHub Issu
 
 ## Bandeja de Notas de Revisión (\`nota-revision\`)
 
-Los hallazgos capturados durante exploración o análisis se almacenan en una **Bandeja de Notas** *append-only* gestionada por \`/take-notes\` y \`/notas-a-tickets\` siguiendo \`${protocolPath}\` (incluyendo fallback local offline).
+Los hallazgos capturados durante exploración o análisis se almacenan en una **Bandeja de Notas** *append-only* gestionada por \`/take-notes\` y \`/tickets-from-notes\` siguiendo \`${protocolPath}\` (incluyendo fallback local offline).
 
 ## Referencias para Otros Skills
 
@@ -275,7 +275,7 @@ export function renderAgentsManagedBlock({
   skillsMode = 'copy',
   hasCodingStandards = false,
   checkCommands = [],
-  skillNames = ['roadmap', 'ship', 'issue-grouping', 'take-notes', 'notas-a-tickets'],
+  skillNames = ['roadmap', 'ship', 'issue-grouping', 'take-notes', 'tickets-from-notes'],
 }) {
   const target = repoSlug || '<owner/repo>';
   const lines = [

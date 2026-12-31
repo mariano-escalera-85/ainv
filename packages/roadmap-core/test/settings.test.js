@@ -27,7 +27,7 @@ test('loadProjectRoadmapConfig devuelve copia fresca de defaults si falta .vscod
         assert.equal(cfg.implementCommandTemplate, '/implement #{number}');
         assert.equal(cfg.grillCommandTemplate, '/grill-with-docs #{number}');
         assert.equal(cfg.triageCommandTemplate, '/triage #{number}');
-        assert.equal(cfg.notesToTicketsCommandTemplate, '/notas-a-tickets');
+        assert.equal(cfg.notesToTicketsCommandTemplate, '/tickets-from-notes');
         assert.equal(cfg.baseBranch, '');
         assert.equal(cfg.integrationMaxCommits, 100);
 
@@ -133,7 +133,7 @@ test('loadProjectRoadmapConfig ignora claves roadmap.* con tipos inválidos', ()
         assert.equal(cfg.implementCommandTemplate, '/implement #{number}');
         assert.equal(cfg.grillCommandTemplate, '/grill-with-docs #{number}');
         assert.equal(cfg.triageCommandTemplate, '/triage #{number}');
-        assert.equal(cfg.notesToTicketsCommandTemplate, '/notas-a-tickets');
+        assert.equal(cfg.notesToTicketsCommandTemplate, '/tickets-from-notes');
         assert.equal(cfg.baseBranch, '');
         assert.equal(cfg.integrationMaxCommits, 100);
     });

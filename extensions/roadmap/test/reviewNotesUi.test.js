@@ -16,11 +16,11 @@ test('package.json declara comando, menú y configuración para Bandejas de Nota
     const inlineNotes = ctxMenu.find(
         (m) => m.command === 'roadmap.copyNotesToTicketsCmd' && m.when === 'viewItem == issueReviewNotes' && m.group === 'inline@1'
     );
-    assert.ok(inlineNotes, 'Falta acción inline /notas-a-tickets para issueReviewNotes');
+    assert.ok(inlineNotes, 'Falta acción inline /tickets-from-notes para issueReviewNotes');
 
     const props = pkg.contributes.configuration.properties;
     assert.equal(props['roadmap.reviewNotesLabel'].default, 'nota-revision');
-    assert.equal(props['roadmap.notesToTicketsCommandTemplate'].default, '/notas-a-tickets');
+    assert.equal(props['roadmap.notesToTicketsCommandTemplate'].default, '/tickets-from-notes');
 });
 
 test('issuePresentation muestra Bandeja de Notas y conteo de pendientes', () => {
@@ -58,7 +58,7 @@ test('issuePresentation muestra Bandeja de Notas y conteo de pendientes', () => 
     assert.equal(twoPending, '2 pendientes (1/3)');
 });
 
-test('buildPreviewHtml renderiza estado Bandeja de Notas y acción Copiar /notas-a-tickets', () => {
+test('buildPreviewHtml renderiza estado Bandeja de Notas y acción Copiar /tickets-from-notes', () => {
     const { buildPreviewHtml } = require('../src/issuePreview');
     const html = buildPreviewHtml({
         issue: {
@@ -86,7 +86,7 @@ test('buildPreviewHtml renderiza estado Bandeja de Notas y acción Copiar /notas
     assert.match(html, /cat-review-notes/);
     assert.match(html, /Bandeja de Notas/);
     assert.match(html, /data-action="copyNotesToTickets"/);
-    assert.match(html, /Copiar \/notas-a-tickets/);
+    assert.match(html, /Copiar \/tickets-from-notes/);
 });
 
 test('issuePresentation indica Listo para cerrar cuando un contenedor alcanzó 100%', () => {
