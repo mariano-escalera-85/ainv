@@ -23,6 +23,10 @@ test('install-antigravity empaqueta vendor/roadmap-core y carga autónomamente',
         const installedDir = path.join(tmpDir, EXPECTED_FOLDER);
         const vendoredIndex = path.join(installedDir, 'vendor', 'roadmap-core', 'src', 'index.js');
         assert.equal(fs.existsSync(vendoredIndex), true, `Falta ${vendoredIndex}`);
+        for (const moduleFile of ['gitReadClient.js', 'integrationModel.js']) {
+            const modulePath = path.join(installedDir, 'vendor', 'roadmap-core', 'src', moduleFile);
+            assert.equal(fs.existsSync(modulePath), true, `Falta ${modulePath}`);
+        }
 
         const loaderPath = path.join(installedDir, 'src', 'loadRoadmapCore.js');
         assert.equal(fs.existsSync(loaderPath), true, `Falta ${loaderPath}`);
@@ -42,6 +46,18 @@ test('install-antigravity empaqueta vendor/roadmap-core y carga autónomamente',
             issues: [],
         });
         assert.equal(model.frontierGroups[2].label, 'Puertas Humanas');
+
+        assert.equal(typeof loader.readGitState, 'function');
+        assert.equal(typeof loader.readGitDiffBetween, 'function');
+        assert.equal(typeof loader.readGitFileAtRef, 'function');
+        assert.equal(typeof loader.buildIntegrationModel, 'function');
+        assert.equal(typeof loader.buildComparisonModel, 'function');
+        assert.equal(typeof loader.formatIntegrationMarkdown, 'function');
+        const integrationModel = loader.buildIntegrationModel({
+            gitState: { isGitRepo: false },
+            roadmapModel: model,
+        });
+        assert.match(loader.formatIntegrationMarkdown(integrationModel), /## Línea de Integración/);
 
         const ghClient = require(path.join(installedDir, 'src', 'githubClient.js'));
         assert.deepEqual(ghClient.parseRepoSlug('acme/demo'), {
@@ -71,6 +87,8 @@ test('package-vsix incluye vendor/roadmap-core completo dentro del archivo .vsix
         'extension/vendor/roadmap-core/src/treeModel.js',
         'extension/vendor/roadmap-core/src/settings.js',
         'extension/vendor/roadmap-core/src/githubReadClient.js',
+        'extension/vendor/roadmap-core/src/gitReadClient.js',
+        'extension/vendor/roadmap-core/src/integrationModel.js',
         'extension/vendor/roadmap-core/src/markdownFormatter.js',
         'extension/vendor/roadmap-core/src/cli.js',
     ]) {

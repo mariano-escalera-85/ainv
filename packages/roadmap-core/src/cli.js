@@ -5,11 +5,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
     buildRoadmapModel,
+    buildIntegrationModel,
     loadProjectRoadmapConfig,
     parseRepoSlug,
     detectRepository,
     fetchRoadmapData,
+    readGitState,
     formatRoadmapMarkdown,
+    formatIntegrationMarkdown,
 } = require('./index');
 
 const USAGE = [
@@ -22,6 +25,7 @@ const USAGE = [
     '  --repo <owner/repo> Sobrescribe el repositorio detectado o configurado',
     '  --filter <texto>    Filtra issues por #número, título, milestone o etiqueta',
     '  --show-closed       Incluye issues y milestones cerrados',
+    '  --git               Incluye el resumen de la Línea de Integración (Git local)',
     '  -h, --help          Muestra esta ayuda',
     '',
 ].join('\n');
@@ -53,6 +57,7 @@ function parseCliArgs(argv = []) {
         repo: undefined,
         filter: undefined,
         showClosed: undefined,
+        git: false,
     };
 
     for (let i = 0; i < argv.length; i += 1) {
@@ -63,6 +68,10 @@ function parseCliArgs(argv = []) {
         }
         if (arg === '--show-closed') {
             parsed.showClosed = true;
+            continue;
+        }
+        if (arg === '--git') {
+            parsed.git = true;
             continue;
         }
 
@@ -100,6 +109,7 @@ async function runCli(argv = [], deps = {}) {
     const stderr = deps.stderr || process.stderr;
     const detectRepo = deps.detectRepo || detectRepository;
     const fetchData = deps.fetchData || fetchRoadmapData;
+    const readGit = deps.readGit || readGitState;
 
     try {
         const parsed = parseCliArgs(argv);
@@ -133,7 +143,32 @@ async function runCli(argv = [], deps = {}) {
         };
 
         const model = buildRoadmapModel(rawData, modelOptions);
-        const markdown = formatRoadmapMarkdown(model, modelOptions);
+        let markdown = formatRoadmapMarkdown(model, modelOptions);
+
+        if (parsed.git) {
+            let integrationMd;
+            try {
+                const gitState = await readGit({
+                    cwd: projectDir,
+                    baseBranch: config.baseBranch,
+                    maxCommits: config.integrationMaxCommits,
+                });
+                const integrationModel = buildIntegrationModel({
+                    gitState,
+                    roadmapModel: model,
+                    config: modelOptions,
+                });
+                integrationMd = formatIntegrationMarkdown(integrationModel, {
+                    isGitRepo: Boolean(gitState && gitState.isGitRepo),
+                });
+            } catch (gitErr) {
+                integrationMd = formatIntegrationMarkdown(null, {
+                    error: gitErr && gitErr.message ? gitErr.message : String(gitErr),
+                });
+            }
+            markdown = `${markdown}\n${integrationMd}`;
+        }
+
         stdout.write(markdown);
         return 0;
     } catch (err) {

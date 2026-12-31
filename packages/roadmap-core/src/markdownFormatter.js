@@ -279,7 +279,156 @@ function formatRoadmapMarkdown(model, rawOptions = {}) {
     return `${lines.join('\n')}\n`;
 }
 
+function formatIntegrationWorkingTree(summary, stages) {
+    const wtStage = Array.isArray(stages)
+        ? stages.find((s) => s && s.stageKind === 'working-tree')
+        : null;
+    const wt = wtStage && wtStage.workingTree ? wtStage.workingTree : null;
+    const count = summary.workingTreeCount || (wt && wt.totalCount) || 0;
+
+    const lines = ['### Working tree'];
+    const baseText = pluralize(count, 'archivo modificado', 'archivos modificados');
+    if (wt) {
+        const parts = [];
+        if (Array.isArray(wt.staged) && wt.staged.length > 0) {
+            parts.push(`${wt.staged.length} staged`);
+        }
+        if (Array.isArray(wt.unstaged) && wt.unstaged.length > 0) {
+            parts.push(`${wt.unstaged.length} unstaged`);
+        }
+        if (Array.isArray(wt.untracked) && wt.untracked.length > 0) {
+            parts.push(`${wt.untracked.length} untracked`);
+        }
+        lines.push(parts.length > 0 ? `- ${baseText} (${parts.join(', ')})` : `- ${baseText}`);
+    } else {
+        lines.push(`- ${baseText}`);
+    }
+    return lines;
+}
+
+function formatIntegrationPendingTickets(summary) {
+    const lines = ['### Pendientes de /ship'];
+    const pendingTickets = Array.isArray(summary.pendingShipTickets) ? summary.pendingShipTickets : [];
+    const pendingCommitCount = summary.pendingCommitCount || 0;
+
+    if (pendingTickets.length === 0) {
+        if (pendingCommitCount > 0) {
+            lines.push(`- _(Ninguno)_ · ${pluralize(pendingCommitCount, 'commit sin #N', 'commits sin #N')}`);
+        } else {
+            lines.push('- _(Ninguno)_');
+        }
+        return lines;
+    }
+
+    for (const ticket of pendingTickets) {
+        const details = [];
+        if (ticket.milestone && ticket.milestone.title) {
+            details.push(ticket.milestone.title);
+        }
+        if (ticket.branchName) {
+            details.push(`\`${ticket.branchName}\``);
+        }
+        details.push(pluralize(ticket.commitCount || 0, 'commit', 'commits'));
+        const titlePart = ticket.title ? ` ${ticket.title}` : '';
+        lines.push(`- **#${ticket.issueNumber}**${titlePart} — ${details.join(' · ')}`);
+    }
+
+    return lines;
+}
+
+function formatIntegrationRecent(summary) {
+    const lines = ['### Últimos hitos integrados'];
+    const recent = Array.isArray(summary.recentIntegrated) ? summary.recentIntegrated : [];
+    if (recent.length === 0) {
+        lines.push('- _(Ninguno)_');
+        return lines;
+    }
+
+    for (const item of recent) {
+        const shortSha = item.headSha ? `\`${String(item.headSha).slice(0, 7)}\`` : '';
+        if (item.stageKind === 'milestone-marker') {
+            const stateSuffix = item.milestone && item.milestone.state === 'CLOSED' ? ' — Cerrado' : '';
+            lines.push(`- **${item.label}**${stateSuffix}`);
+            continue;
+        }
+
+        const details = [];
+        if (item.milestone && item.milestone.title) {
+            details.push(item.milestone.title);
+        }
+        if (item.commitCount > 0) {
+            details.push(pluralize(item.commitCount, 'commit', 'commits'));
+        }
+        if (shortSha) {
+            details.push(shortSha);
+        }
+        const suffix = details.length > 0 ? ` — ${details.join(' · ')}` : '';
+        if (item.issueNumber !== null && item.issueNumber !== undefined) {
+            const titlePart = item.title ? ` ${item.title}` : '';
+            lines.push(`- **#${item.issueNumber}**${titlePart}${suffix}`);
+        } else {
+            lines.push(`- ${item.label}${suffix}`);
+        }
+    }
+
+    return lines;
+}
+
+/**
+ * Formatea el modelo de la Línea de Integración en Markdown compacto y determinista.
+ */
+function formatIntegrationMarkdown(integrationModel, options = {}) {
+    const lines = ['## Línea de Integración'];
+
+    if (options && options.error) {
+        const message = options.error instanceof Error ? options.error.message : String(options.error);
+        lines.push(`- _Aviso: no se pudo leer el estado de Git (${message})_`);
+        return `${lines.join('\n')}\n`;
+    }
+
+    const summary = integrationModel && integrationModel.summary ? integrationModel.summary : null;
+    const isMissingRepo = options.isGitRepo === false
+        || !summary
+        || (!summary.currentBranch && !summary.baseBranch && !summary.baseRef && !summary.dirty && !summary.totalCommits);
+
+    if (isMissingRepo) {
+        lines.push('- _(El directorio actual no es un repositorio Git o no tiene estado legible)_');
+        return `${lines.join('\n')}\n`;
+    }
+
+    const branchLabel = `\`${summary.currentBranch || 'HEAD'}\``;
+    const baseTarget = summary.baseRef || summary.baseBranch;
+    const baseLabel = baseTarget
+        ? `\`${baseTarget}\`${summary.hasRemoteBase ? '' : ' (base local)'}`
+        : 'sin rama base';
+    const metaParts = [
+        `${branchLabel} vs ${baseLabel}`,
+        `${summary.aheadCount || 0} adelante`,
+        `${summary.behindCount || 0} atrás`,
+    ];
+    if (summary.truncated) {
+        metaParts.push(`ventana: últimos ${summary.maxCommits || 100} commits`);
+    }
+
+    lines.push('');
+    lines.push(`**Rama:** ${metaParts.join(' · ')}`);
+
+    if (summary.dirty) {
+        lines.push('');
+        lines.push(...formatIntegrationWorkingTree(summary, integrationModel.stages));
+    }
+
+    lines.push('');
+    lines.push(...formatIntegrationPendingTickets(summary));
+
+    lines.push('');
+    lines.push(...formatIntegrationRecent(summary));
+
+    return `${lines.join('\n')}\n`;
+}
+
 module.exports = {
     applyCommandTemplate,
     formatRoadmapMarkdown,
+    formatIntegrationMarkdown,
 };

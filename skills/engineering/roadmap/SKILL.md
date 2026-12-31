@@ -15,7 +15,7 @@ Consulta el estado del roadmap del **Proyecto** activo en modo solo lectura para
   SKILL_DIR=$([ -e ~/.agents/skills/roadmap ] && readlink -f ~/.agents/skills/roadmap || echo "$HOME/Code/ainv/skills/engineering/roadmap")
   node "$SKILL_DIR/../../../packages/roadmap-core/src/cli.js"
   ```
-- Mapea los argumentos opcionales del usuario a flags del CLI: `--show-closed` (si pide cerrados o `--all`), `--filter "<texto>"` (si pasa un filtro o texto libre), `--repo <owner/repo>` (si indica un repositorio explícito).
+- Mapea los argumentos opcionales del usuario a flags del CLI: `--show-closed` (si pide cerrados o `--all`), `--filter "<texto>"` (si pasa un filtro o texto libre), `--repo <owner/repo>` (si indica un repositorio explícito), `--git` (si pide estado de la **Línea de Integración**).
 - Si falla `gh` o falta remoto GitHub, reporta el error exacto y la acción correctiva (`gh auth login` o definir `"roadmap.repository"` en `.vscode/settings.json`) y detente.
 
 **Criterio de cierre**: salida Markdown del CLI obtenida para el **Proyecto** objetivo (o error accionable reportado).
