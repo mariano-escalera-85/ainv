@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DEFAULT_CONFIG } = require('./treeModel');
 
-const STRING_KEYS = ['repository', 'inProgressLabel', 'blockedLabel', 'readyForAgentLabel', 'reviewNotesLabel'];
+const STRING_KEYS = ['repository', 'baseBranch', 'inProgressLabel', 'blockedLabel', 'readyForAgentLabel', 'reviewNotesLabel'];
 const NON_EMPTY_STRING_KEYS = [
     'implementCommandTemplate',
     'grillCommandTemplate',
@@ -12,6 +12,7 @@ const NON_EMPTY_STRING_KEYS = [
     'notesToTicketsCommandTemplate',
 ];
 const BOOLEAN_KEYS = ['showClosed', 'showChecklists'];
+const POSITIVE_INT_KEYS = ['integrationMaxCommits'];
 const STRING_ARRAY_KEYS = ['humanGateLabels', 'triageLabels'];
 
 function cloneDefaults() {
@@ -150,6 +151,13 @@ function extractRoadmapConfig(settingsObj) {
     for (const key of BOOLEAN_KEYS) {
         const val = settingsObj[`roadmap.${key}`];
         if (typeof val === 'boolean') {
+            overrides[key] = val;
+        }
+    }
+
+    for (const key of POSITIVE_INT_KEYS) {
+        const val = settingsObj[`roadmap.${key}`];
+        if (typeof val === 'number' && Number.isFinite(val) && Number.isInteger(val) && val >= 1) {
             overrides[key] = val;
         }
     }

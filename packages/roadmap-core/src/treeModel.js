@@ -14,6 +14,8 @@ const DEFAULT_CONFIG = {
     showClosed: false,
     showChecklists: true,
     searchText: '',
+    baseBranch: '',
+    integrationMaxCommits: 100,
 };
 
 const CHECKLIST_RE = /^(\s*[-*]\s+)\[([ xX])\]\s+(.*)$/;
