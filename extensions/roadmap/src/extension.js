@@ -2,8 +2,15 @@
 
 const vscode = require('vscode');
 const gh = require('./githubClient');
-const { buildRoadmapModel, DEFAULT_CONFIG, applyCommandTemplate } = require('./loadRoadmapCore');
+const {
+    buildRoadmapModel,
+    buildIntegrationModel,
+    readGitState,
+    DEFAULT_CONFIG,
+    applyCommandTemplate,
+} = require('./loadRoadmapCore');
 const { FrontierTreeProvider, RoadmapTreeProvider } = require('./treeProviders');
+const { IntegrationTreeProvider } = require('./integrationTree');
 const { IssuePreviewManager } = require('./issuePreview');
 const { createRefreshScheduler } = require('./refreshScheduler');
 
@@ -15,10 +22,22 @@ function getWorkspaceCwd() {
     return process.cwd();
 }
 
+function normalizeMaxCommits(value) {
+    const num = Number(value);
+    if (Number.isInteger(num) && num >= 1) {
+        return num;
+    }
+    return DEFAULT_CONFIG.integrationMaxCommits;
+}
+
 function getConfig() {
     const cfg = vscode.workspace.getConfiguration('roadmap');
     return {
         repository: (cfg.get('repository') || '').trim(),
+        baseBranch: String(cfg.get('baseBranch', DEFAULT_CONFIG.baseBranch) || '').trim(),
+        integrationMaxCommits: normalizeMaxCommits(
+            cfg.get('integrationMaxCommits', DEFAULT_CONFIG.integrationMaxCommits)
+        ),
         showChecklists: cfg.get('showChecklists', DEFAULT_CONFIG.showChecklists),
         autoRefreshMinutes: Number(cfg.get('autoRefreshMinutes', 5)),
         refreshOnWindowFocus: cfg.get('refreshOnWindowFocus', true),
@@ -47,6 +66,101 @@ function resolveIssueFromArg(arg, state) {
     return null;
 }
 
+function resolveIntegrationFilter(arg) {
+    if (!arg) {
+        return { milestone: '', issueNumber: null, branchName: null, onlyPending: false };
+    }
+    if (typeof arg === 'number') {
+        return { milestone: '', issueNumber: arg, branchName: null, onlyPending: false };
+    }
+    if (arg.kind === 'milestone' && arg.milestone) {
+        return {
+            milestone: arg.milestone.title || '',
+            issueNumber: null,
+            branchName: null,
+            onlyPending: false,
+        };
+    }
+    if (arg.issue && typeof arg.issue.number === 'number') {
+        return {
+            milestone: '',
+            issueNumber: arg.issue.number,
+            branchName: null,
+            onlyPending: false,
+        };
+    }
+    if (typeof arg.issueNumber === 'number') {
+        return {
+            milestone: arg.milestone && typeof arg.milestone === 'string' ? arg.milestone : '',
+            issueNumber: arg.issueNumber,
+            branchName: arg.branchName || null,
+            onlyPending: Boolean(arg.onlyPending),
+        };
+    }
+    return {
+        milestone: typeof arg.milestone === 'string'
+            ? arg.milestone
+            : (arg.milestone && arg.milestone.title ? arg.milestone.title : ''),
+        issueNumber: null,
+        branchName: arg.branchName || null,
+        onlyPending: Boolean(arg.onlyPending),
+    };
+}
+
+function formatIntegrationPulseDescription(state) {
+    const model = state.integrationModel;
+    if (model && model.summary && (model.summary.currentBranch || model.summary.baseRef)) {
+        const s = model.summary;
+        const parts = [s.currentBranch || 'HEAD'];
+        if (s.aheadCount > 0) parts.push(`↑${s.aheadCount}`);
+        if (s.behindCount > 0) parts.push(`↓${s.behindCount}`);
+        if (s.aheadCount === 0 && s.behindCount === 0 && s.baseRef) parts.push('al día');
+        if (s.dirty && s.workingTreeCount > 0) parts.push(`${s.workingTreeCount} mod.`);
+        if (s.pendingShipTickets.length > 0) parts.push(`${s.pendingShipTickets.length} pend.`);
+        return parts.join(' · ');
+    }
+    if (state.integrationError) {
+        return 'Git no disponible';
+    }
+    if (state.gitState && !state.gitState.isGitRepo) {
+        return 'Sin repo Git';
+    }
+    return '';
+}
+
+function formatIntegrationInfoMessage(filter, state) {
+    const summary = state.integrationModel && state.integrationModel.summary
+        ? state.integrationModel.summary
+        : null;
+
+    if (filter && filter.issueNumber !== null) {
+        const pending = summary
+            ? summary.pendingShipTickets.find((t) => t.issueNumber === filter.issueNumber)
+            : null;
+        const extra = pending
+            ? ` (${pending.commitCount} commit${pending.commitCount === 1 ? '' : 's'} pendiente${pending.commitCount === 1 ? '' : 's'} de /ship)`
+            : '';
+        return `Línea de Integración: filtro #${filter.issueNumber}${extra}`;
+    }
+    if (filter && filter.milestone) {
+        return `Línea de Integración: filtro Milestone "${filter.milestone}"`;
+    }
+    if (filter && filter.branchName) {
+        return `Línea de Integración: filtro rama ${filter.branchName}`;
+    }
+    if (summary && (summary.currentBranch || summary.baseRef)) {
+        const rel = summary.baseRef
+            ? `↑${summary.aheadCount} ↓${summary.behindCount} vs ${summary.baseRef}`
+            : 'sin rama base';
+        const pend = summary.pendingShipTickets.length;
+        return `Línea de Integración: ${summary.currentBranch || 'HEAD'} (${rel}) · ${pend} ticket${pend === 1 ? '' : 's'} pendiente${pend === 1 ? '' : 's'} de /ship`;
+    }
+    if (state.integrationError) {
+        return `Línea de Integración: ${state.integrationError}`;
+    }
+    return 'Línea de Integración: este workspace no es un repositorio Git.';
+}
+
 function activate(context) {
     const state = {
         rawData: null,
@@ -54,6 +168,12 @@ function activate(context) {
         repo: null,
         loading: false,
         error: null,
+        gitState: null,
+        gitLoading: false,
+        integrationModel: null,
+        integrationError: null,
+        integrationMaxCommits: null,
+        integrationFilter: { milestone: '', issueNumber: null, branchName: null, onlyPending: false },
         showClosed: context.workspaceState.get('roadmap.showClosed', vscode.workspace.getConfiguration('roadmap').get('showClosed', false)),
         searchText: context.workspaceState.get('roadmap.searchText', ''),
         showChecklists: getConfig().showChecklists,
@@ -61,6 +181,7 @@ function activate(context) {
 
     const frontierProvider = new FrontierTreeProvider(() => state);
     const roadmapProvider = new RoadmapTreeProvider(() => state);
+    const integrationProvider = new IntegrationTreeProvider(() => state);
 
     const frontierView = vscode.window.createTreeView('roadmap.frontier', {
         treeDataProvider: frontierProvider,
@@ -68,6 +189,10 @@ function activate(context) {
     });
     const roadmapView = vscode.window.createTreeView('roadmap.roadmap', {
         treeDataProvider: roadmapProvider,
+        showCollapseAll: true,
+    });
+    const integrationView = vscode.window.createTreeView('roadmap.integration', {
+        treeDataProvider: integrationProvider,
         showCollapseAll: true,
     });
 
@@ -82,6 +207,19 @@ function activate(context) {
                 ? `Filtro: "${state.searchText}"`
                 : `${s.closed}/${s.total} cerrados`;
         }
+        integrationView.description = formatIntegrationPulseDescription(state);
+    };
+
+    const rebuildIntegrationModel = () => {
+        if (state.gitState) {
+            state.integrationModel = buildIntegrationModel({
+                gitState: state.gitState,
+                roadmapModel: state.model,
+                config: getConfig(),
+            });
+        }
+        updateContextKeys();
+        integrationProvider.refresh();
     };
 
     const rebuildModel = () => {
@@ -94,9 +232,46 @@ function activate(context) {
                 searchText: state.searchText,
             });
         }
-        updateContextKeys();
+        rebuildIntegrationModel();
         frontierProvider.refresh();
         roadmapProvider.refresh();
+    };
+
+    let gitRefreshQueued = false;
+    const refreshGit = async ({ silent = true } = {}) => {
+        if (state.gitLoading) {
+            gitRefreshQueued = true;
+            return;
+        }
+        state.gitLoading = true;
+        if (!state.integrationModel) {
+            integrationProvider.refresh();
+        }
+        try {
+            const cwd = getWorkspaceCwd();
+            const cfg = getConfig();
+            const maxCommits = state.integrationMaxCommits || cfg.integrationMaxCommits;
+            state.gitState = await readGitState({
+                cwd,
+                baseBranch: cfg.baseBranch,
+                maxCommits,
+            });
+            state.integrationError = null;
+            rebuildIntegrationModel();
+        } catch (err) {
+            state.integrationError = err.message || String(err);
+            updateContextKeys();
+            integrationProvider.refresh();
+            if (!silent) {
+                vscode.window.showErrorMessage(`Roadmap (Git): ${state.integrationError}`);
+            }
+        } finally {
+            state.gitLoading = false;
+            if (gitRefreshQueued) {
+                gitRefreshQueued = false;
+                refreshGit({ silent: true });
+            }
+        }
     };
 
     const ensureRepo = async () => {
@@ -113,6 +288,9 @@ function activate(context) {
     };
 
     const refresh = async ({ silent = false } = {}) => {
+        // Refresco Git local en paralelo, no bloquea ni depende de GitHub.
+        refreshGit({ silent: true });
+
         if (state.loading) return;
         state.loading = true;
         state.error = null;
@@ -331,7 +509,31 @@ function activate(context) {
     context.subscriptions.push(
         frontierView,
         roadmapView,
+        integrationView,
         previewManager,
+        vscode.commands.registerCommand('roadmap.openIntegrationPanel', async (filterArg) => {
+            if (filterArg && typeof filterArg === 'object') {
+                state.integrationFilter = resolveIntegrationFilter(filterArg);
+            }
+            if (!state.gitState && !state.gitLoading) {
+                await refreshGit({ silent: true });
+            }
+            vscode.window.showInformationMessage(
+                formatIntegrationInfoMessage(
+                    filterArg && typeof filterArg === 'object' ? state.integrationFilter : null,
+                    state
+                )
+            );
+        }),
+        vscode.commands.registerCommand('roadmap.viewInIntegration', async (arg) => {
+            state.integrationFilter = resolveIntegrationFilter(arg);
+            if (!state.gitState && !state.gitLoading) {
+                await refreshGit({ silent: true });
+            }
+            vscode.window.showInformationMessage(
+                formatIntegrationInfoMessage(state.integrationFilter, state)
+            );
+        }),
         vscode.commands.registerCommand('roadmap.refresh', () => refresh()),
         vscode.commands.registerCommand('roadmap.toggleClosed', async () => {
             state.showClosed = !state.showClosed;
@@ -422,28 +624,55 @@ function activate(context) {
     });
 
     let gitWatchers = [];
+    let gitRefreshDebounceTimer = null;
     const disposeGitWatchers = () => {
+        if (gitRefreshDebounceTimer) {
+            clearTimeout(gitRefreshDebounceTimer);
+            gitRefreshDebounceTimer = null;
+        }
         for (const w of gitWatchers) {
             w.dispose();
         }
         gitWatchers = [];
     };
 
+    const scheduleLocalGitRefresh = () => {
+        if (gitRefreshDebounceTimer) {
+            clearTimeout(gitRefreshDebounceTimer);
+        }
+        gitRefreshDebounceTimer = setTimeout(() => {
+            gitRefreshDebounceTimer = null;
+            refreshGit({ silent: true });
+        }, 400);
+    };
+
     const setupGitWatchers = () => {
         disposeGitWatchers();
         if (!getConfig().refreshOnGitChange) return;
         const folders = vscode.workspace.workspaceFolders || [];
-        const onGitEvent = () => {
+        const onGitHeadEvent = () => {
             if (getConfig().refreshOnGitChange) {
+                scheduleLocalGitRefresh();
                 scheduler.requestRefresh({ reason: 'git', debounceMs: 1500 });
             }
         };
+        const onGitIndexEvent = () => {
+            if (getConfig().refreshOnGitChange) {
+                scheduleLocalGitRefresh();
+            }
+        };
         for (const folder of folders) {
-            const pattern = new vscode.RelativePattern(folder, '.git/{HEAD,logs/HEAD,FETCH_HEAD}');
-            const watcher = vscode.workspace.createFileSystemWatcher(pattern, false, false, true);
-            watcher.onDidChange(onGitEvent);
-            watcher.onDidCreate(onGitEvent);
-            gitWatchers.push(watcher);
+            const headPattern = new vscode.RelativePattern(folder, '.git/{HEAD,logs/HEAD,FETCH_HEAD}');
+            const headWatcher = vscode.workspace.createFileSystemWatcher(headPattern, false, false, true);
+            headWatcher.onDidChange(onGitHeadEvent);
+            headWatcher.onDidCreate(onGitHeadEvent);
+            gitWatchers.push(headWatcher);
+
+            const indexPattern = new vscode.RelativePattern(folder, '.git/index');
+            const indexWatcher = vscode.workspace.createFileSystemWatcher(indexPattern, false, false, true);
+            indexWatcher.onDidChange(onGitIndexEvent);
+            indexWatcher.onDidCreate(onGitIndexEvent);
+            gitWatchers.push(indexWatcher);
         }
     };
 
@@ -476,6 +705,12 @@ function activate(context) {
         vscode.workspace.onDidChangeConfiguration((e) => {
             if (e.affectsConfiguration('roadmap')) {
                 rebuildModel();
+                if (
+                    e.affectsConfiguration('roadmap.baseBranch')
+                    || e.affectsConfiguration('roadmap.integrationMaxCommits')
+                ) {
+                    refreshGit({ silent: true });
+                }
                 setupTimer();
                 setupGitWatchers();
             }
