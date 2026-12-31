@@ -4,8 +4,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
     buildRoadmapModel,
+    buildIntegrationModel,
     applyCommandTemplate,
     formatRoadmapMarkdown,
+    formatIntegrationMarkdown,
 } = require('../src');
 
 test('applyCommandTemplate sustituye placeholders y usa fallback si la plantilla está vacía', () => {
@@ -303,4 +305,228 @@ test('formatRoadmapMarkdown incluye sección Cerrados solo cuando showClosed es 
     const filteredMd = formatRoadmapMarkdown(filteredModel, { showClosed: true, searchText: '#3' });
     assert.match(filteredMd, /- \*\*#3\*\* Ticket completado — 01 · Base · Completado/);
     assert.equal(filteredMd.includes('#4'), false);
+});
+
+test('formatIntegrationMarkdown renderiza rama, ahead/behind, working tree, pendientes por #N y recientes de forma determinista', () => {
+    const roadmapModel = buildRoadmapModel({
+        repository: { nameWithOwner: 'acme/demo' },
+        milestones: [
+            { number: 1, title: '01 · Base', state: 'CLOSED' },
+            { number: 2, title: '02 · Línea', state: 'OPEN' },
+        ],
+        issues: [
+            {
+                number: 10,
+                title: 'Núcleo Git',
+                state: 'CLOSED',
+                stateReason: 'COMPLETED',
+                milestone: { number: 1, title: '01 · Base', state: 'CLOSED' },
+                labels: [],
+                parentNumber: null,
+                blockedBy: [],
+                blocking: [],
+                body: '',
+            },
+            {
+                number: 11,
+                title: 'Flag --git en CLI',
+                state: 'OPEN',
+                milestone: { number: 2, title: '02 · Línea' },
+                labels: [{ name: 'in-progress' }],
+                parentNumber: null,
+                blockedBy: [],
+                blocking: [],
+                body: '',
+            },
+        ],
+    });
+
+    const gitState = {
+        isGitRepo: true,
+        repoRoot: '/tmp/demo',
+        currentBranch: 'feat/t11',
+        isDetached: false,
+        baseBranch: 'main',
+        baseRef: 'origin/main',
+        hasRemoteBase: true,
+        aheadCount: 2,
+        behindCount: 1,
+        branches: [],
+        workingTree: {
+            dirty: true,
+            staged: [{ status: 'M', path: 'src/cli.js' }],
+            unstaged: [{ status: 'M', path: 'src/markdownFormatter.js' }],
+            untracked: [{ status: '?', path: 'test/extra.test.js' }],
+            totalCount: 3,
+        },
+        commits: [
+            {
+                sha: 'aaaaaaa111111111111111111111111111111111',
+                shortSha: 'aaaaaaa',
+                parents: ['bbbbbbb111111111111111111111111111111111'],
+                author: 'Dev',
+                authorDate: '2026-12-30T10:20:30Z',
+                subject: 'feat(cli): add --git flag (#11)',
+                body: '',
+                refs: 'HEAD -> feat/t11',
+                decorations: ['HEAD -> feat/t11'],
+                onBaseRef: false,
+                onHead: true,
+                inBaseLocalOnly: true,
+            },
+            {
+                sha: 'bbbbbbb111111111111111111111111111111111',
+                shortSha: 'bbbbbbb',
+                parents: ['ccccccc111111111111111111111111111111111'],
+                author: 'Dev',
+                authorDate: '2026-12-29T09:00:00Z',
+                subject: 'test(cli): cover --git output (#11)',
+                body: '',
+                refs: '',
+                decorations: [],
+                onBaseRef: false,
+                onHead: true,
+                inBaseLocalOnly: true,
+            },
+            {
+                sha: 'ccccccc111111111111111111111111111111111',
+                shortSha: 'ccccccc',
+                parents: ['ddddddd111111111111111111111111111111111'],
+                author: 'Dev',
+                authorDate: '2026-12-28T08:00:00Z',
+                subject: 'feat(core): add git reader (#10)',
+                body: '',
+                refs: 'origin/main',
+                decorations: ['origin/main'],
+                onBaseRef: true,
+                onHead: true,
+                inBaseLocalOnly: false,
+            },
+            {
+                sha: 'ddddddd111111111111111111111111111111111',
+                shortSha: 'ddddddd',
+                parents: [],
+                author: 'Dev',
+                authorDate: '2026-12-27T07:00:00Z',
+                subject: 'chore: retro ajustes menores',
+                body: '',
+                refs: '',
+                decorations: [],
+                onBaseRef: true,
+                onHead: true,
+                inBaseLocalOnly: false,
+            },
+        ],
+        maxCommits: 100,
+        truncated: false,
+    };
+
+    const integrationModel = buildIntegrationModel({ gitState, roadmapModel });
+    const out1 = formatIntegrationMarkdown(integrationModel);
+    const out2 = formatIntegrationMarkdown(integrationModel);
+
+    assert.equal(out1, out2);
+    assert.equal(out1.includes('2026-12-30T10:20:30Z'), false);
+    assert.equal(out1.includes('2026-12-29T09:00:00Z'), false);
+
+    assert.match(out1, /^## Línea de Integración$/m);
+    assert.match(out1, /\*\*Rama:\*\* `feat\/t11` vs `origin\/main` · 2 adelante · 1 atrás/);
+    assert.match(out1, /### Working tree/);
+    assert.match(out1, /3 archivos modificados/);
+    assert.match(out1, /1 staged, 1 unstaged, 1 untracked/);
+    assert.match(out1, /### Pendientes de \/ship/);
+    assert.match(out1, /- \*\*#11\*\* Flag --git en CLI — 02 · Línea · `feat\/t11` · 2 commits/);
+    assert.match(out1, /### Últimos hitos integrados/);
+    assert.match(out1, /- \*\*Milestone: 01 · Base\*\* — Cerrado/);
+    assert.match(out1, /- \*\*#10\*\* Núcleo Git — 01 · Base · 1 commit · `ccccccc`/);
+    assert.match(out1, /- Mantenimiento \/ Retro — 1 commit · `ddddddd`/);
+});
+
+test('formatIntegrationMarkdown maneja repo limpio sin pendientes, ventana truncada, commits sin #N y base local', () => {
+    const cleanModel = buildIntegrationModel({
+        gitState: {
+            isGitRepo: true,
+            repoRoot: '/tmp/clean',
+            currentBranch: 'main',
+            isDetached: false,
+            baseBranch: 'main',
+            baseRef: 'main',
+            hasRemoteBase: false,
+            aheadCount: 0,
+            behindCount: 0,
+            branches: [],
+            workingTree: {
+                dirty: false,
+                staged: [],
+                unstaged: [],
+                untracked: [],
+                totalCount: 0,
+            },
+            commits: [
+                {
+                    sha: 'eeeeeee111111111111111111111111111111111',
+                    shortSha: 'eeeeeee',
+                    parents: [],
+                    author: 'Dev',
+                    authorDate: '2026-12-26T00:00:00Z',
+                    subject: 'chore: ajuste local',
+                    body: '',
+                    refs: 'HEAD -> feat/local',
+                    decorations: ['HEAD -> feat/local'],
+                    onBaseRef: false,
+                    onHead: true,
+                    inBaseLocalOnly: true,
+                },
+            ],
+            maxCommits: 50,
+            truncated: true,
+        },
+        roadmapModel: null,
+    });
+
+    const md = formatIntegrationMarkdown(cleanModel);
+    assert.match(md, /\*\*Rama:\*\* `main` vs `main` \(base local\) · 0 adelante · 0 atrás · ventana: últimos 50 commits/);
+    assert.equal(md.includes('### Working tree'), false);
+    assert.match(md, /### Pendientes de \/ship\n- _\(Ninguno\)_ · 1 commit sin #N/);
+    assert.match(md, /### Últimos hitos integrados\n- _\(Ninguno\)_/);
+
+    const pureCleanModel = buildIntegrationModel({
+        gitState: {
+            isGitRepo: true,
+            repoRoot: '/tmp/pure',
+            currentBranch: 'main',
+            isDetached: false,
+            baseBranch: 'main',
+            baseRef: 'origin/main',
+            hasRemoteBase: true,
+            aheadCount: 0,
+            behindCount: 0,
+            branches: [],
+            workingTree: {
+                dirty: false,
+                staged: [],
+                unstaged: [],
+                untracked: [],
+                totalCount: 0,
+            },
+            commits: [],
+            maxCommits: 100,
+            truncated: false,
+        },
+        roadmapModel: null,
+    });
+    const pureMd = formatIntegrationMarkdown(pureCleanModel);
+    assert.match(pureMd, /### Pendientes de \/ship\n- _\(Ninguno\)_/);
+    assert.equal(pureMd.includes('commit sin #N'), false);
+});
+
+test('formatIntegrationMarkdown degrada limpiamente en no-git y en error de lectura', () => {
+    const emptyModel = buildIntegrationModel({ gitState: { isGitRepo: false } });
+    const nonGitMd = formatIntegrationMarkdown(emptyModel);
+    assert.match(nonGitMd, /^## Línea de Integración$/m);
+    assert.match(nonGitMd, /no es un repositorio Git/i);
+
+    const errMd = formatIntegrationMarkdown(null, { error: 'No se encontró el CLI "git" en el PATH.' });
+    assert.match(errMd, /^## Línea de Integración$/m);
+    assert.match(errMd, /No se encontró el CLI "git" en el PATH\./);
 });
