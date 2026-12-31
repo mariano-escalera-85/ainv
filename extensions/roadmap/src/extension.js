@@ -11,6 +11,7 @@ const {
 } = require('./loadRoadmapCore');
 const { FrontierTreeProvider, RoadmapTreeProvider } = require('./treeProviders');
 const { IntegrationTreeProvider } = require('./integrationTree');
+const { IntegrationPanelManager } = require('./integrationPanel');
 const { IssuePreviewManager } = require('./issuePreview');
 const { createRefreshScheduler } = require('./refreshScheduler');
 
@@ -128,39 +129,6 @@ function formatIntegrationPulseDescription(state) {
     return '';
 }
 
-function formatIntegrationInfoMessage(filter, state) {
-    const summary = state.integrationModel && state.integrationModel.summary
-        ? state.integrationModel.summary
-        : null;
-
-    if (filter && filter.issueNumber !== null) {
-        const pending = summary
-            ? summary.pendingShipTickets.find((t) => t.issueNumber === filter.issueNumber)
-            : null;
-        const extra = pending
-            ? ` (${pending.commitCount} commit${pending.commitCount === 1 ? '' : 's'} pendiente${pending.commitCount === 1 ? '' : 's'} de /ship)`
-            : '';
-        return `Línea de Integración: filtro #${filter.issueNumber}${extra}`;
-    }
-    if (filter && filter.milestone) {
-        return `Línea de Integración: filtro Milestone "${filter.milestone}"`;
-    }
-    if (filter && filter.branchName) {
-        return `Línea de Integración: filtro rama ${filter.branchName}`;
-    }
-    if (summary && (summary.currentBranch || summary.baseRef)) {
-        const rel = summary.baseRef
-            ? `↑${summary.aheadCount} ↓${summary.behindCount} vs ${summary.baseRef}`
-            : 'sin rama base';
-        const pend = summary.pendingShipTickets.length;
-        return `Línea de Integración: ${summary.currentBranch || 'HEAD'} (${rel}) · ${pend} ticket${pend === 1 ? '' : 's'} pendiente${pend === 1 ? '' : 's'} de /ship`;
-    }
-    if (state.integrationError) {
-        return `Línea de Integración: ${state.integrationError}`;
-    }
-    return 'Línea de Integración: este workspace no es un repositorio Git.';
-}
-
 function activate(context) {
     const state = {
         rawData: null,
@@ -210,6 +178,8 @@ function activate(context) {
         integrationView.description = formatIntegrationPulseDescription(state);
     };
 
+    let integrationPanelManager = null;
+
     const rebuildIntegrationModel = () => {
         if (state.gitState) {
             state.integrationModel = buildIntegrationModel({
@@ -220,6 +190,9 @@ function activate(context) {
         }
         updateContextKeys();
         integrationProvider.refresh();
+        if (integrationPanelManager) {
+            integrationPanelManager.refresh();
+        }
     };
 
     const rebuildModel = () => {
@@ -262,6 +235,9 @@ function activate(context) {
             state.integrationError = err.message || String(err);
             updateContextKeys();
             integrationProvider.refresh();
+            if (integrationPanelManager) {
+                integrationPanelManager.refresh();
+            }
             if (!silent) {
                 vscode.window.showErrorMessage(`Roadmap (Git): ${state.integrationError}`);
             }
@@ -506,33 +482,49 @@ function activate(context) {
         },
     });
 
+    integrationPanelManager = new IntegrationPanelManager({
+        getState: () => state,
+        setFilter: (filter) => {
+            state.integrationFilter = resolveIntegrationFilter(filter);
+        },
+        onMessage: async (msg) => {
+            if (!msg || !msg.action) return;
+            if (msg.action === 'openIssue' && msg.number) {
+                await previewManager.show(Number(msg.number));
+            } else if (msg.action === 'filterChange') {
+                state.integrationFilter = resolveIntegrationFilter(msg.filter);
+                integrationPanelManager.refresh();
+            } else if (msg.action === 'loadMore') {
+                state.integrationMaxCommits = (state.integrationMaxCommits || getConfig().integrationMaxCommits) + 100;
+                await refreshGit({ silent: false });
+            } else if (msg.action === 'refresh') {
+                await refreshGit({ silent: true });
+                integrationPanelManager.refresh();
+            }
+        },
+    });
+
     context.subscriptions.push(
         frontierView,
         roadmapView,
         integrationView,
         previewManager,
+        integrationPanelManager,
         vscode.commands.registerCommand('roadmap.openIntegrationPanel', async (filterArg) => {
-            if (filterArg && typeof filterArg === 'object') {
-                state.integrationFilter = resolveIntegrationFilter(filterArg);
-            }
+            const opts = filterArg && typeof filterArg === 'object'
+                ? { filter: resolveIntegrationFilter(filterArg) }
+                : {};
+            await integrationPanelManager.show(opts);
             if (!state.gitState && !state.gitLoading) {
                 await refreshGit({ silent: true });
             }
-            vscode.window.showInformationMessage(
-                formatIntegrationInfoMessage(
-                    filterArg && typeof filterArg === 'object' ? state.integrationFilter : null,
-                    state
-                )
-            );
         }),
         vscode.commands.registerCommand('roadmap.viewInIntegration', async (arg) => {
-            state.integrationFilter = resolveIntegrationFilter(arg);
+            const filter = resolveIntegrationFilter(arg);
+            await integrationPanelManager.show({ filter });
             if (!state.gitState && !state.gitLoading) {
                 await refreshGit({ silent: true });
             }
-            vscode.window.showInformationMessage(
-                formatIntegrationInfoMessage(state.integrationFilter, state)
-            );
         }),
         vscode.commands.registerCommand('roadmap.refresh', () => refresh()),
         vscode.commands.registerCommand('roadmap.toggleClosed', async () => {
