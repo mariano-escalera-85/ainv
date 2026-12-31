@@ -35,6 +35,7 @@ test('parseCliArgs analiza flags soportados y rechaza desconocidos o incompletos
         repo: undefined,
         filter: undefined,
         showClosed: undefined,
+        git: false,
     });
 
     assert.deepEqual(
@@ -43,6 +44,7 @@ test('parseCliArgs analiza flags soportados y rechaza desconocidos o incompletos
             '--repo=acme/demo',
             '--filter', 'auth',
             '--show-closed',
+            '--git',
             '-h',
         ]),
         {
@@ -51,6 +53,7 @@ test('parseCliArgs analiza flags soportados y rechaza desconocidos o incompletos
             repo: 'acme/demo',
             filter: 'auth',
             showClosed: true,
+            git: true,
         }
     );
 
@@ -62,8 +65,11 @@ test('parseCliArgs analiza flags soportados y rechaza desconocidos o incompletos
             repo: 'o/r',
             filter: 'gate',
             showClosed: undefined,
+            git: false,
         }
     );
+
+    assert.match(USAGE, /--git/);
 
     assert.throws(() => parseCliArgs(['--unknown']), /Opción desconocida/);
     assert.throws(() => parseCliArgs(['posicional']), /Argumento no reconocido/);
@@ -367,4 +373,162 @@ test('runCli imprime ayuda con --help sin consultar GitHub y retorna 1 en errore
     assert.equal(ghFailCode, 1);
     assert.equal(ghErrOut.toString(), '');
     assert.match(ghErrStream.toString(), /^Error: gh auth login requerido/);
+});
+
+test('runCli sin --git no llama readGit y mantiene salida idéntica; con --git añade Línea de Integración', async () => {
+    await withTempDir(async (dir) => {
+        fs.mkdirSync(path.join(dir, '.vscode'), { recursive: true });
+        fs.writeFileSync(
+            path.join(dir, '.vscode', 'settings.json'),
+            JSON.stringify({
+                'roadmap.repository': 'acme/git-demo',
+                'roadmap.baseBranch': 'develop',
+                'roadmap.integrationMaxCommits': 42,
+            })
+        );
+
+        const fixtureData = {
+            repository: { nameWithOwner: 'acme/git-demo' },
+            milestones: [{ number: 1, title: '01 · Base', state: 'OPEN' }],
+            issues: [
+                {
+                    number: 11,
+                    title: 'Exponer --git',
+                    state: 'OPEN',
+                    milestone: { number: 1, title: '01 · Base' },
+                    labels: [{ name: 'in-progress' }],
+                    parentNumber: null,
+                    blockedBy: [],
+                    blocking: [],
+                    body: '',
+                },
+            ],
+        };
+
+        let readGitCalls = 0;
+        let readGitArgs = null;
+
+        const baseOut = createBufferStream();
+        const baseErr = createBufferStream();
+        const baseCode = await runCli(['--cwd', dir], {
+            fetchData: async () => fixtureData,
+            readGit: async () => {
+                readGitCalls += 1;
+                throw new Error('No debía invocarse sin --git');
+            },
+            stdout: baseOut,
+            stderr: baseErr,
+        });
+
+        assert.equal(baseCode, 0);
+        assert.equal(baseErr.toString(), '');
+        assert.equal(readGitCalls, 0);
+        assert.equal(baseOut.toString().includes('## Línea de Integración'), false);
+
+        const gitOut = createBufferStream();
+        const gitErr = createBufferStream();
+        const gitCode = await runCli(['--cwd', dir, '--git'], {
+            fetchData: async () => fixtureData,
+            readGit: async (args) => {
+                readGitCalls += 1;
+                readGitArgs = args;
+                return {
+                    isGitRepo: true,
+                    repoRoot: dir,
+                    currentBranch: 'feat/t11',
+                    isDetached: false,
+                    baseBranch: 'develop',
+                    baseRef: 'origin/develop',
+                    hasRemoteBase: true,
+                    aheadCount: 1,
+                    behindCount: 0,
+                    branches: [],
+                    workingTree: {
+                        dirty: false,
+                        staged: [],
+                        unstaged: [],
+                        untracked: [],
+                        totalCount: 0,
+                    },
+                    commits: [
+                        {
+                            sha: '1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+                            shortSha: '1111111',
+                            parents: [],
+                            author: 'Dev',
+                            authorDate: '2026-12-30T00:00:00Z',
+                            subject: 'feat(cli): add --git (#11)',
+                            body: '',
+                            refs: 'HEAD -> feat/t11',
+                            decorations: ['HEAD -> feat/t11'],
+                            onBaseRef: false,
+                            onHead: true,
+                            inBaseLocalOnly: true,
+                        },
+                    ],
+                    maxCommits: 42,
+                    truncated: false,
+                };
+            },
+            stdout: gitOut,
+            stderr: gitErr,
+        });
+
+        assert.equal(gitCode, 0);
+        assert.equal(gitErr.toString(), '');
+        assert.equal(readGitCalls, 1);
+        assert.deepEqual(readGitArgs, {
+            cwd: dir,
+            baseBranch: 'develop',
+            maxCommits: 42,
+        });
+
+        const gitText = gitOut.toString();
+        assert.equal(gitText.startsWith(baseOut.toString()), true);
+        assert.match(gitText, /\n\n## Línea de Integración\n/);
+        assert.match(gitText, /\*\*Rama:\*\* `feat\/t11` vs `origin\/develop` · 1 adelante · 0 atrás/);
+        assert.match(gitText, /- \*\*#11\*\* Exponer --git — 01 · Base · `feat\/t11` · 1 commit/);
+    });
+});
+
+test('runCli con --git degrada limpiamente en no-git o fallo de readGit sin romper el roadmap', async () => {
+    await withTempDir(async (dir) => {
+        const fixtureData = {
+            repository: { nameWithOwner: 'acme/no-git' },
+            milestones: [],
+            issues: [],
+        };
+
+        const nonGitOut = createBufferStream();
+        const nonGitErr = createBufferStream();
+        const nonGitCode = await runCli(['--cwd', dir, '--repo', 'acme/no-git', '--git'], {
+            fetchData: async () => fixtureData,
+            readGit: async () => ({ isGitRepo: false }),
+            stdout: nonGitOut,
+            stderr: nonGitErr,
+        });
+
+        assert.equal(nonGitCode, 0);
+        assert.equal(nonGitErr.toString(), '');
+        assert.match(nonGitOut.toString(), /^# Roadmap · acme\/no-git/m);
+        assert.match(nonGitOut.toString(), /## Línea de Integración/);
+        assert.match(nonGitOut.toString(), /no es un repositorio Git/i);
+
+        const failOut = createBufferStream();
+        const failErr = createBufferStream();
+        const failCode = await runCli(['--cwd', dir, '--repo', 'acme/no-git', '--git'], {
+            fetchData: async () => fixtureData,
+            readGit: async () => {
+                throw new Error('git falló temporalmente');
+            },
+            stdout: failOut,
+            stderr: failErr,
+        });
+
+        assert.equal(failCode, 0);
+        assert.equal(failErr.toString(), '');
+        assert.match(failOut.toString(), /^# Roadmap · acme\/no-git/m);
+        assert.match(failOut.toString(), /## Línea de Integración/);
+        assert.match(failOut.toString(), /git falló temporalmente/);
+    });
 });
